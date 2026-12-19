@@ -1110,6 +1110,17 @@ function animate(now) {
             const swing = Math.sin(kc.animPhase) * 0.45;
             if (kc.legs.length === 4) { kc.legs[0].rotation.x = swing; kc.legs[1].rotation.x = -swing; kc.legs[2].rotation.x = -swing; kc.legs[3].rotation.x = swing; }
             if (kc.tailPivot) kc.tailPivot.rotation.z = Math.sin(elapsedTime * 4.5 + ki) * 0.25;
+            // Yakındaki vahşi kediler ara sıra miyavlasın
+            if (kc.meowTimer === undefined) kc.meowTimer = 3.5 + Math.random() * 8;
+            kc.meowTimer -= dt;
+            if (kc.meowTimer <= 0) {
+                kc.meowTimer = 7 + Math.random() * 11;
+                if (distP < 18) {
+                    const att = Math.max(0.2, 1 - distP / 18);
+                    const v = kc.cfg.grumpy ? 'grumpy' : (kc.isShiny ? 'shiny' : 'normal');
+                    sound.playMeow(v, att);
+                }
+            }
         }
 
        if (companionObj) {
@@ -1136,6 +1147,13 @@ function animate(now) {
                 companionObj.group.position.y += (compGroundY - companionObj.group.position.y) * Math.min(1, dt * 14);
                 if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
                 if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
+           // Yoldaş kedi ara sıra tatlıca miyavlasın
+                if (companionObj.meowTimer === undefined) companionObj.meowTimer = 6 + Math.random() * 8;
+                companionObj.meowTimer -= dt;
+                if (companionObj.meowTimer <= 0) {
+                    companionObj.meowTimer = 10 + Math.random() * 14;
+                    sound.playMeow(companionObj.isShiny ? 'shiny' : 'normal', 0.85);
+                }
             }
 
         autoSaveTimer += dt;
