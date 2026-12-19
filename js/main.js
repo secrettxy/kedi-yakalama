@@ -1112,36 +1112,33 @@ function animate(now) {
             if (kc.tailPivot) kc.tailPivot.rotation.z = Math.sin(elapsedTime * 4.5 + ki) * 0.25;
         }
 
-        if (companionObj) {
-            const tx = state.player.x + Math.cos(yaw) * 3.0, tz = state.player.z + Math.sin(yaw) * 3.0;
-            const cdx = tx - companionObj.group.position.x, cdz = tz - companionObj.group.position.z, cdist = Math.hypot(cdx, cdz);
-            if (cdist > 2.4) {
-                companionObj.group.position.x += (cdx / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
-                companionObj.group.position.z += (cdz / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
-                companionObj.group.rotation.y = Math.atan2(cdx, cdz);
-                companionObj.animPhase += dt * 11;
-                const cs = Math.sin(companionObj.animPhase) * 0.42;
-                if (companionObj.legs.length === 4) { companionObj.legs[0].rotation.x = cs; companionObj.legs[1].rotation.x = -cs; companionObj.legs[2].rotation.x = -cs; companionObj.legs[3].rotation.x = cs; }
-            }
-            const pdx = companionObj.group.position.x - state.player.x;
-            const pdz = companionObj.group.position.z - state.player.z;
-            const pdist = Math.hypot(pdx, pdz) || 0.001;
-            if (pdist < 1.8) {
-                companionObj.group.position.x = state.player.x + (pdx / pdist) * 1.8;
-                companionObj.group.position.z = state.player.z + (pdz / pdist) * 1.8;
-            }
-             if (pdist < 1.8) {
-                    companionObj.group.position.x = state.player.x + (pdx / pdist) * 1.8;
-                    companionObj.group.position.z = state.player.z + (pdz / pdist) * 1.8;
+       if (companionObj) {
+                const tx = state.player.x + Math.cos(yaw) * 3.0, tz = state.player.z + Math.sin(yaw) * 3.0;
+                const cdx = tx - companionObj.group.position.x, cdz = tz - companionObj.group.position.z, cdist = Math.hypot(cdx, cdz);
+                if (cdist > 2.4) {
+                    const nextCompX = companionObj.group.position.x + (cdx / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
+                    const nextCompZ = companionObj.group.position.z + (cdz / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
+                    const resolvedComp = resolveHorizontal(nextCompX, nextCompZ, 0.55, companionObj.group.position.y);
+                    companionObj.group.position.x = resolvedComp.x;
+                    companionObj.group.position.z = resolvedComp.z;
+                    companionObj.group.rotation.y = Math.atan2(cdx, cdz);
+                    companionObj.animPhase += dt * 11;
+                    const cs = Math.sin(companionObj.animPhase) * 0.42;
+                    if (companionObj.legs.length === 4) { companionObj.legs[0].rotation.x = cs; companionObj.legs[1].rotation.x = -cs; companionObj.legs[2].rotation.x = -cs; companionObj.legs[3].rotation.x = cs; }
                 }
-                const compGroundY = getSupportHeight(
-                    companionObj.group.position.x,
-                    companionObj.group.position.z,
-                    companionObj.group.position.y,
-                    0.55
-                );
+                const pdx = companionObj.group.position.x - state.player.x;
+                const pdz = companionObj.group.position.z - state.player.z;
+                const pdist = Math.hypot(pdx, pdz) || 0.001;
+                if (pdist < 1.8) {
+                    const pushComp = resolveHorizontal(state.player.x + (pdx / pdist) * 1.8, state.player.z + (pdz / pdist) * 1.8, 0.55, companionObj.group.position.y);
+                    companionObj.group.position.x = pushComp.x;
+                    companionObj.group.position.z = pushComp.z;
+                }
+                const compGroundY = getSupportHeight(companionObj.group.position.x, companionObj.group.position.z, companionObj.group.position.y, 0.55);
                 companionObj.group.position.y += (compGroundY - companionObj.group.position.y) * Math.min(1, dt * 14);
                 if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
+                if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
+            }
                 if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
 
             if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
