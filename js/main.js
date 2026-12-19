@@ -8,6 +8,7 @@ import { safeStorage, encodeSaveCode, decodeSaveCode, copyTextSafe } from './sto
 import { SoundEngine } from './audio.js';
 import { createGrassTexture, createSalamiTexture } from './textures.js';
 import { CAT_SPECIES, SPECIES_KEYS, buildCatMesh } from './cats.js';
+import { getElement } from './elements.js';
 
 const THREE = window.THREE;
 const sound = new SoundEngine();
