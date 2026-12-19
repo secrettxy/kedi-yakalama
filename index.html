@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kedi Yakalama: Salam Fırlat!</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/game.css">
+</head>
+<body>
+    <!-- 3D Sahne -->
+    <canvas id="game-canvas" tabindex="0"></canvas>
+
+    <!-- Hasar Efekti -->
+    <div id="damageFlash"></div>
+
+    <!-- Pembe Yuvarlak Nişangah -->
+    <div id="reticle" class="reticle-hidden">
+        <span id="reticleDot"></span>
+        <span id="reticleShield">🛡️</span>
+        <span id="reticleLabel"></span>
+    </div>
+
+    <!-- Hata Ekranı -->
+    <div id="errorOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center p-6" style="pointer-events:auto;">
+        <div class="glass-light rounded-3xl p-8 max-w-md w-full text-center text-slate-800">
+            <div class="text-5xl mb-3">⚠️</div>
+            <h2 class="text-2xl font-bold mb-2">Oyun Başlatılamadı</h2>
+            <p id="errorMessage" class="text-sm text-slate-600 mb-5">3D grafik kütüphanesi yüklenemedi.</p>
+            <button type="button" tabindex="-1" onclick="location.reload()" class="px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold shadow-lg cursor-pointer">
+                Yeniden Dene
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Ekranı -->
+    <div id="gameOverOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4" style="display:none; pointer-events:auto;">
+        <div class="glass-light rounded-3xl p-7 max-w-md w-full text-center text-slate-800">
+            <div class="text-5xl mb-2">😿</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Bayıldın!</h2>
+            <p class="text-sm text-slate-600 mt-2">Huysuz Kedi canını sıfırladı, ama merak etme — <strong>Kedideks koleksiyonun tamamen güvende!</strong></p>
+            <div id="gameOverStats" class="mt-4 bg-slate-100 rounded-2xl p-3 text-xs font-bold text-slate-700"></div>
+            <button id="restartBtn" type="button" tabindex="-1" class="mt-5 w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold shadow-lg cursor-pointer">
+                Tekrar Oyna
+            </button>
+        </div>
+    </div>
+
+    <!-- Başlangıç Ekranı -->
+    <div id="startOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-[2px]">
+        <div class="glass-light rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center text-slate-800">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold mb-2">
+                <span>🥩 3D Kedi Koleksiyon Oyunu (Modüler)</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 leading-tight">
+                Kedi Yakalama:<br><span class="text-rose-600">Salam Fırlat!</span>
+            </h1>
+            <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Güneşli çayırda <strong>17 farklı kedi türünü</strong> ve çok nadir <strong>✨ Parlak (Shiny)</strong> kedileri merkezdeki pembe yuvarlak nişangahla salam fırlatarak yakala!
+            </p>
+            <div id="startSaveSummary" class="hidden mt-3 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"></div>
+            <div class="grid grid-cols-2 gap-2 text-left text-xs bg-slate-100 rounded-2xl p-3 mt-4 text-slate-700 font-semibold">
+                <div>⌨️ <span class="text-slate-900">WASD / Oklar:</span> Yürü (Shift: Koş)</div>
+                <div>🦘 <span class="text-slate-900">Space:</span> Zıpla</div>
+                <div>🔒 <span class="text-slate-900">FPS Kilit:</span> Fare / Sürükle / Q-E</div>
+                <div>🥩 <span class="text-slate-900">Sol Tık / F:</span> Salam Fırlat</div>
+                <div>🎒 <span class="text-slate-900">1 - 2 - 3 / Teker:</span> Salam Seç</div>
+                <div>📖 <span class="text-slate-900">K / Tab:</span> Kedideks & Kayıt</div>
+            </div>
+            <button id="startBtn" type="button" tabindex="-1" class="mt-5 w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-lg font-bold shadow-xl transition transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
+                Oyuna Başla
+            </button>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden fixed inset-0 z-20 pointer-events-none">
+        <!-- Sol Üst -->
+        <div class="absolute top-3 left-3 flex flex-col gap-2 w-56 sm:w-64">
+            <div class="glass rounded-2xl p-2.5 text-white shadow-lg">
+                <div class="flex justify-between items-center text-xs font-bold mb-1">
+                    <span>❤️ Can</span>
+                    <span id="hpText">100 / 100</span>
+                </div>
+                <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-white/10">
+                    <div id="hpBar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+                </div>
+                <div class="flex justify-between items-center mt-2 text-xs font-semibold text-slate-100">
+                    <span>🏆 <b id="scoreText" class="text-amber-300">0</b></span>
+                    <span id="comboText" class="text-emerald-300 hidden">x2 Kombo!</span>
+                    <span>📖 <b id="dexHudText" class="text-sky-300">0/17</b></span>
+                </div>
+            </div>
+            <div id="companionBadge" class="hidden glass rounded-2xl px-3 py-1.5 text-xs font-bold text-pink-200 flex items-center gap-2 shadow-md">
+                <span>♥</span>
+                <span id="companionBadgeText">Yoldaş: -</span>
+            </div>
+        </div>
+
+        <!-- Sağ Üst -->
+        <div class="hud-interactive absolute top-3 right-3 flex flex-col items-end gap-2">
+            <div class="flex flex-wrap justify-end gap-1.5 pointer-events-auto">
+                <button id="lockStatusBtn" type="button" tabindex="-1" class="glass rounded-xl px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5 shadow-md" title="FPS Fare Kilidini Aç (L)">
+                    <span id="lockDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="lockStatusLabel">🔒 FPS Kilit</span>
+                </button>
+                <button id="fullscreenBtn" type="button" tabindex="-1" class="glass rounded-xl px-2.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer shadow-md" title="Tam Ekran">
+                    ⛶
+                </button>
+                <button id="kedideksBtn" type="button" tabindex="-1" class="glass rounded-xl px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5 shadow-md">
+                    <span>📖</span> Kedideks <span id="dexBadge" class="bg-amber-400 text-slate-900 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">0/17</span>
+                </button>
+                <button id="muteBtn" type="button" tabindex="-1" class="glass rounded-xl px-2.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer shadow-md" title="Ses Aç/Kapat (V)">
+                    🔊
+                </button>
+            </div>
+            <div class="glass rounded-full p-1.5 shadow-lg">
+                <canvas id="radarCanvas" width="128" height="128" class="rounded-full block"></canvas>
+            </div>
+        </div>
+
+        <!-- Güvenli Bölge Rozeti -->
+        <div id="safeZoneBadge" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-emerald-700/95 text-white text-xs sm:text-sm font-bold border-2 border-emerald-300 safe-pill whitespace-nowrap">
+            🛡️ Güvenli Bölge · Can Doluyor · Salam Atılamaz
+        </div>
+
+        <!-- Bildirim (Toast) -->
+        <div id="toastContainer" class="absolute top-16 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 w-full max-w-md px-3"></div>
+
+        <!-- Alt Orta: Yüksek Kontrastlı Salam Hotbar -->
+        <div class="hud-interactive absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
+            <div id="aimHintBadge" class="px-3 py-1 rounded-full bg-slate-900/82 text-white text-[11px] font-semibold whitespace-nowrap border border-white/20 shadow-md">
+                🔒 FPS Kilit: Ekrana tıkla veya Sürükle / Q-E ile dön · Sol tık / F ile merkezden salam fırlat
+            </div>
+            <div class="flex items-center gap-2.5 pointer-events-auto">
+                <button type="button" tabindex="-1" data-salami="klasik" class="salami-slot slot-active">
+                    <span class="salami-keycap">1</span>
+                    <div class="w-7 h-7 rounded-full bg-rose-700 border-2 border-rose-300 relative overflow-hidden shrink-0 shadow-inner">
+                        <span class="w-1.5 h-1.5 bg-pink-100 rounded-full absolute top-1 left-1"></span>
+                        <span class="w-1.5 h-1.5 bg-pink-100 rounded-full absolute bottom-1 right-1"></span>
+                    </div>
+                    <div class="text-left leading-tight">
+                        <div class="salami-name">Klasik</div>
+                        <div class="salami-count-pill">∞</div>
+                    </div>
+                </button>
+                <button type="button" tabindex="-1" data-salami="baharatli" class="salami-slot">
+                    <span class="salami-keycap">2</span>
+                    <div class="w-7 h-7 rounded-full bg-orange-700 border-2 border-orange-300 relative overflow-hidden shrink-0 shadow-inner">
+                        <span class="w-1.5 h-1.5 bg-yellow-300 rounded-full absolute top-1 left-1"></span>
+                        <span class="w-1.5 h-1.5 bg-red-950 rounded-full absolute bottom-1 right-1"></span>
+                    </div>
+                    <div class="text-left leading-tight">
+                        <div class="salami-name">Baharatlı</div>
+                        <div id="countBaharatli" class="salami-count-pill">×12</div>
+                    </div>
+                </button>
+                <button type="button" tabindex="-1" data-salami="altin" class="salami-slot">
+                    <span class="salami-keycap">3</span>
+                    <div class="w-7 h-7 rounded-full bg-amber-600 border-2 border-amber-300 relative overflow-hidden shrink-0 shadow-inner">
+                        <span class="w-2 h-2 bg-yellow-100 rounded-full absolute top-1 left-1.5"></span>
+                    </div>
+                    <div class="text-left leading-tight">
+                        <div class="salami-name">Altın</div>
+                        <div id="countAltin" class="salami-count-pill">×5</div>
+                    </div>
+                </button>
+            </div>
+            <div class="text-[10px] text-white font-semibold bg-slate-900/75 px-3 py-0.5 rounded-full whitespace-nowrap border border-white/15">
+                WASD: Yürü · Shift: Koş · Space: Zıpla · Q/E: Dön · L: FPS Kilit · V: Ses · 1-3: Salam · K/Tab: Kedideks · C: Nişangah
+            </div>
+        </div>
+    </div>
+
+    <!-- Kedideks / Kayıt & Kontroller Modalı -->
+    <div id="kedideksModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4" style="display:none; pointer-events:none;">
+        <div class="glass-light rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 bg-white">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">📖 Kedideks & Kayıt</h2>
+                    <p id="dexProgressText" class="text-xs font-bold text-emerald-700">0 / 17 Tür Keşfedildi · 0 ✨ Parlak</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="storageStatusBadge" class="hidden sm:inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">🟢 Yerel Kayıt Aktif</span>
+                    <button id="dexBackBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">
+                        Oyuna Dön
+                    </button>
+                    <button id="dexCloseBtn" type="button" tabindex="-1" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-lg font-bold cursor-pointer flex items-center justify-center" title="Kapat">
+                        ×
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between flex-wrap gap-2 px-5 py-2.5 bg-slate-100 border-b border-slate-200">
+                <div class="flex items-center gap-2">
+                    <button id="tabDexBtn" type="button" tabindex="-1" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white cursor-pointer">🐱 Kedideks (17 Tür)</button>
+                    <button id="tabSaveBtn" type="button" tabindex="-1" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-800 border border-slate-300 cursor-pointer">💾 Kayıt & Paylaş</button>
+                </div>
+                <div id="dexFilterWrap" class="flex items-center gap-1.5">
+                    <button type="button" tabindex="-1" data-filter="all" class="dex-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white cursor-pointer">Tümü</button>
+                    <button type="button" tabindex="-1" data-filter="caught" class="dex-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-800 cursor-pointer">Yakalananlar</button>
+                    <button type="button" tabindex="-1" data-filter="missing" class="dex-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-800 cursor-pointer">Eksikler</button>
+                </div>
+            </div>
+
+            <div id="dexTabPanel" class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 bg-slate-50 flex-1"></div>
+
+            <div id="saveTabPanel" class="hidden p-5 overflow-y-auto bg-slate-50 flex-1 space-y-4">
+                <div id="saveStatusBanner" class="rounded-2xl p-3 text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                    🟢 Yerel Kayıt Aktif
+                </div>
+
+                <!-- Fare Hassasiyeti Ayarı -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between gap-4">
+                    <div>
+                        <div class="text-sm font-bold text-slate-800">🖱️ Fare Hassasiyeti</div>
+                        <div class="text-[11px] text-slate-500">FPS Kilit ve sürükleyerek dönme hızı</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="mouseSensSlider" type="range" min="0.0010" max="0.0050" step="0.0002" value="0.0022" class="w-32 sm:w-40 accent-emerald-600 cursor-pointer">
+                        <span id="mouseSensVal" class="text-xs font-bold text-slate-800 w-10 text-right">2.2</span>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                    <h3 class="text-sm font-bold text-slate-800">📤 Kayıt Kodunu Dışa Aktar</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="exportCodeBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                            📋 Kayıt Kodunu Oluştur & Kopyala
+                        </button>
+                        <button id="downloadJsonBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                            ⬇️ Dosya İndir (.json)
+                        </button>
+                    </div>
+                    <textarea id="exportCodeBox" readonly rows="3" placeholder="Kayıt kodu burada oluşturulacak..." class="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400 select-text" style="user-select:text; -webkit-user-select:text;"></textarea>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                    <h3 class="text-sm font-bold text-slate-800">📥 Kayıt Kodu / Dosya Yükle</h3>
+                    <textarea id="importCodeBox" rows="3" placeholder="KEDI1:... kayıt kodunu veya JSON yedeğini buraya yapıştır..." class="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400 select-text" style="user-select:text; -webkit-user-select:text;"></textarea>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="importCodeBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                            ✅ Kayıt Kodu Yükle
+                        </button>
+                        <button id="uploadJsonBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+                            📂 Dosya Yükle (.json)
+                        </button>
+                        <input id="importFileInput" type="file" accept=".json,application/json,text/plain" class="hidden">
+                    </div>
+                </div>
+
+                <div class="bg-rose-50 rounded-2xl p-4 border border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-rose-900">🗑️ Kaydı Sıfırla</h3>
+                        <p class="text-xs text-rose-700">Tüm yakalanan kediler, skor ve salam stokları sıfırlanır.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="resetSaveBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                            Kaydı Sıfırla
+                        </button>
+                        <div id="resetConfirmGroup" class="hidden flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-rose-900">Emin misin?</span>
+                            <button id="resetYesBtn" type="button" tabindex="-1" class="px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer">Evet</button>
+                            <button id="resetCancelBtn" type="button" tabindex="-1" class="px-3 py-1.5 rounded-xl bg-slate-300 hover:bg-slate-400 text-slate-900 text-xs font-bold cursor-pointer">Vazgeç</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>
