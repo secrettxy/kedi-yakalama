@@ -5,9 +5,9 @@ export class SoundEngine {
         this.lastHealTone = 0;
         // Gerçek kedi sesi dosyaları (varsa otomatik çalar)
         this.meowFiles = {
-            normal: new Audio('./sounds/meow.mp3'),
-            grumpy: new Audio('./sounds/meow_grumpy.mp3'),
-            shiny:  new Audio('./sounds/meow_shiny.mp3')
+            normal: new Audio('./sound/meow.mp3'),
+            grumpy: new Audio('./sound/meow_grumpy.mp3'),
+            shiny:  new Audio('./sound/meow_shiny.mp3')
         };
         Object.values(this.meowFiles).forEach((a) => {
             a.preload = 'auto';
