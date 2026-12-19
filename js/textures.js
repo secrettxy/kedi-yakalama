@@ -1,4 +1,5 @@
 import { RARITY_COLORS } from './config.js';
+import { getElement } from './elements.js';
 
 const THREE = window.THREE;
 
@@ -103,6 +104,7 @@ export function createNameplateTexture(cfg, isShiny, isCompanion) {
     ctx.clearRect(0, 0, w, h);
 
     const rarCol = RARITY_COLORS[cfg.rarity] || '#cbd5e1';
+    const el = getElement(cfg.element);
     const borderCol = isShiny ? '#facc15' : (isCompanion ? '#f472b6' : rarCol);
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
@@ -111,7 +113,9 @@ export function createNameplateTexture(cfg, isShiny, isCompanion) {
     drawRoundedRect(ctx, 14, 14, w - 28, h - 28, 34);
     ctx.fill(); ctx.stroke();
 
-    const line1 = isCompanion ? ('♥ YOLDAŞ · ' + cfg.name) : (isShiny ? ('✨ PARLAK ' + cfg.name) : (cfg.name + ' · ' + cfg.rarity));
+    const line1 = isCompanion
+        ? (`♥ YOLDAŞ · ${el.icon} ${cfg.name}`)
+        : (isShiny ? (`✨ PARLAK ${el.icon} ${cfg.name}`) : (`${el.icon} ${cfg.name} · ${cfg.rarity}`));
     ctx.font = 'bold 36px Fredoka, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = isShiny ? '#fde047' : (isCompanion ? '#fbcfe8' : '#ffffff');
