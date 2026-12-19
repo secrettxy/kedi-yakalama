@@ -1113,15 +1113,22 @@ function animate(now) {
         }
 
         if (companionObj) {
-            const tx = state.player.x + Math.cos(yaw) * 1.5, tz = state.player.z + Math.sin(yaw) * 1.5;
+            const tx = state.player.x + Math.cos(yaw) * 3.0, tz = state.player.z + Math.sin(yaw) * 3.0;
             const cdx = tx - companionObj.group.position.x, cdz = tz - companionObj.group.position.z, cdist = Math.hypot(cdx, cdz);
-            if (cdist > 1.2) {
-                companionObj.group.position.x += (cdx / cdist) * Math.min(cdist, 7.5 * dt);
-                companionObj.group.position.z += (cdz / cdist) * Math.min(cdist, 7.5 * dt);
+            if (cdist > 2.4) {
+                companionObj.group.position.x += (cdx / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
+                companionObj.group.position.z += (cdz / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
                 companionObj.group.rotation.y = Math.atan2(cdx, cdz);
                 companionObj.animPhase += dt * 11;
                 const cs = Math.sin(companionObj.animPhase) * 0.42;
                 if (companionObj.legs.length === 4) { companionObj.legs[0].rotation.x = cs; companionObj.legs[1].rotation.x = -cs; companionObj.legs[2].rotation.x = -cs; companionObj.legs[3].rotation.x = cs; }
+            }
+            const pdx = companionObj.group.position.x - state.player.x;
+            const pdz = companionObj.group.position.z - state.player.z;
+            const pdist = Math.hypot(pdx, pdz) || 0.001;
+            if (pdist < 1.8) {
+                companionObj.group.position.x = state.player.x + (pdx / pdist) * 1.8;
+                companionObj.group.position.z = state.player.z + (pdz / pdist) * 1.8;
             }
             companionObj.group.position.y = state.player.y;
             if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
