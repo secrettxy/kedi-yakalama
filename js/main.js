@@ -1158,15 +1158,18 @@ function animate(now) {
 // BAŞLAT
 // ============================================================
 try {
-    initScene();
-    bindEvents();
-    loadGameOnStartup();
-    while (cats.length < ACTIVE_WILD_CAT_TARGET) spawnCat();
-    updateHUD();
-    syncStorageUI();
-    syncUI();
-    lastTime = performance.now();
-    requestAnimationFrame(animate);
-} catch (err) {
-    showFatalError('Başlatma hatası: ' + err.message);
-}
+        initScene();
+        bindEvents();
+        loadGameOnStartup();
+        while (cats.length < ACTIVE_WILD_CAT_TARGET) spawnCat();
+        updateHUD();
+        syncStorageUI();
+        syncUI();
+        lastTime = performance.now();
+        requestAnimationFrame(animate);
+    } catch (err) {
+        const detail = err && (err.stack || err.message) ? (err.stack || err.message) : String(err);
+        console.error('Başlatma hatası:', err);
+        showFatalError('Başlatma hatası (1162 civarı): ' + detail);
+    }
+
