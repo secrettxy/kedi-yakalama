@@ -3,7 +3,7 @@ import { createTabbyTexture, createCalicoTexture, createBengalTexture, createCos
 const THREE = window.THREE;
 
 export const CAT_SPECIES = {
-    tekir:    { id: 'tekir',    name: 'Tekir',         rarity: 'Yaygın',   points: 10,  speed: 4.1, baseChance: 0.78, scale: 1.00, icon: '🐯', desc: 'Klasik çizgili mahalle kedisi.', headColor: 0xf2913d, earInner: 0xffb3c1, bodyMat: () => new THREE.MeshStandardMaterial({ map: createTabbyTexture('#f2913d', '#b85716') }) },
+    tekir:    { id: 'tekir',    name: 'Tekir',         rarity: 'Yaygın', element: 'normal', points: 10,  speed: 4.1, baseChance: 0.78, scale: 1.00, icon: '🐯', desc: 'Klasik çizgili mahalle kedisi.', headColor: 0xf2913d, earInner: 0xffb3c1, bodyMat: () => new THREE.MeshStandardMaterial({ map: createTabbyTexture('#f2913d', '#b85716') }) },
     pamuk:    { id: 'pamuk',    name: 'Pamuk',         rarity: 'Yaygın',   points: 10,  speed: 3.8, baseChance: 0.80, scale: 0.96, icon: '🤍', desc: 'Yumuşacık bembeyaz pofuduk kedi.', fluffy: true, headColor: 0xfffaf2, earInner: 0xffb6c8, bodyMat: () => new THREE.MeshStandardMaterial({ color: 0xfffaf2 }) },
     komur:    { id: 'komur',    name: 'Kömür',         rarity: 'Yaygın',   points: 14,  speed: 4.9, baseChance: 0.72, scale: 0.96, icon: '🐈‍⬛', desc: 'Çevik siyah kedi, kehribar gözlü.', glowEyes: 0xfacc15, headColor: 0x26262e, earInner: 0xb87687, bodyMat: () => new THREE.MeshStandardMaterial({ color: 0x26262e }) },
     sarman:   { id: 'sarman',   name: 'Sarman',        rarity: 'Yaygın',   points: 12,  speed: 4.2, baseChance: 0.75, scale: 1.02, icon: '🧡', desc: 'Sıcak turuncu çizgili sevecen kedi.', headColor: 0xffa630, earInner: 0xffc2d1, bodyMat: () => new THREE.MeshStandardMaterial({ map: createTabbyTexture('#ffa630', '#d97706') }) },
