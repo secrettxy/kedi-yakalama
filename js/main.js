@@ -659,12 +659,14 @@ function renderKedideks() {
         const card = document.createElement('div');
         card.className = 'rounded-2xl p-3 border text-center flex flex-col justify-between transition ' + (entry ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-200/80 border-slate-300 opacity-80');
         const rarCol = RARITY_COLORS[cfg.rarity] || '#cbd5e1';
+        const el = getElement(cfg.element);
         const isComp = state.companionSpecies === sp;
         card.innerHTML =
             `<div>
                 <div class="text-3xl mb-1">${entry ? cfg.icon : '❓'}</div>
                 <div class="text-sm font-bold text-slate-900">${entry ? cfg.name : 'Bilinmiyor'}</div>
                 <div class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1" style="background:${rarCol}44; color:#0f172a">${cfg.rarity}</div>
+                <div class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 ml-1" style="background:${el.color}33; color:#0f172a">${el.icon} ${el.name}</div>
                 <div class="text-[11px] text-slate-600 mt-1">${entry ? cfg.desc : 'Bu türü henüz keşfetmedin.'}</div>
                 ${entry ? `<div class="text-[11px] font-bold text-slate-800 mt-1">Yakalanan: ${entry.count}</div>` : ''}
                 ${entry && entry.shiny ? '<div class="text-[10px] font-bold text-amber-600 mt-0.5">✨ Parlak Yakalandı</div>' : ''}
