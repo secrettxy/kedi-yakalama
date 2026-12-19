@@ -1126,9 +1126,7 @@ function animate(now) {
                     const cs = Math.sin(companionObj.animPhase) * 0.42;
                     if (companionObj.legs.length === 4) { companionObj.legs[0].rotation.x = cs; companionObj.legs[1].rotation.x = -cs; companionObj.legs[2].rotation.x = -cs; companionObj.legs[3].rotation.x = cs; }
                 }
-                const pdx = companionObj.group.position.x - state.player.x;
-                const pdz = companionObj.group.position.z - state.player.z;
-                const pdist = Math.hypot(pdx, pdz) || 0.001;
+                const pdx = companionObj.group.position.x - state.player.x, pdz = companionObj.group.position.z - state.player.z, pdist = Math.hypot(pdx, pdz) || 0.001;
                 if (pdist < 1.8) {
                     const pushComp = resolveHorizontal(state.player.x + (pdx / pdist) * 1.8, state.player.z + (pdz / pdist) * 1.8, 0.55, companionObj.group.position.y);
                     companionObj.group.position.x = pushComp.x;
@@ -1139,11 +1137,6 @@ function animate(now) {
                 if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
                 if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
             }
-                if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
-
-            if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
-            if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
-        }
 
         autoSaveTimer += dt;
         if (autoSaveTimer >= 12) { autoSaveTimer = 0; saveGame(); }
