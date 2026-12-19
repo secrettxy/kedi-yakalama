@@ -1130,7 +1130,20 @@ function animate(now) {
                 companionObj.group.position.x = state.player.x + (pdx / pdist) * 1.8;
                 companionObj.group.position.z = state.player.z + (pdz / pdist) * 1.8;
             }
-            companionObj.group.position.y = state.player.y;
+             if (pdist < 1.8) {
+                    companionObj.group.position.x = state.player.x + (pdx / pdist) * 1.8;
+                    companionObj.group.position.z = state.player.z + (pdz / pdist) * 1.8;
+                }
+                const compGroundY = getSupportHeight(
+                    companionObj.group.position.x,
+                    companionObj.group.position.z,
+                    companionObj.group.position.y,
+                    0.55
+                );
+                companionObj.group.position.y += (compGroundY - companionObj.group.position.y) * Math.min(1, dt * 14);
+                if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
+                if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
+
             if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
             if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
         }
