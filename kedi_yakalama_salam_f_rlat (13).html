@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kedi Yakalama: Salam Fırlat!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: #87ceeb;
+            font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+        }
+        #game-canvas {
+            display: block; width: 100%; height: 100%;
+            touch-action: none; outline: none;
+            cursor: crosshair;
+        }
+        .canvas-cursor-mode { cursor: none; }
+        .canvas-default-cursor { cursor: crosshair; }
+
+        .glass {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+        }
+        .glass-light {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.98);
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+        }
+
+        /* Yüksek Kontrastlı Koyu Salam Seçim Çubuğu (Hotbar) */
+        .salami-slot {
+            min-width: 124px;
+            background: rgba(15, 23, 42, 0.90);
+            border: 1.5px solid rgba(255, 255, 255, 0.24);
+            border-radius: 16px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            color: #f1f5f9;
+            cursor: pointer;
+            transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.45);
+        }
+        .salami-slot:hover {
+            border-color: rgba(255, 255, 255, 0.48);
+            transform: translateY(-2px);
+        }
+        .salami-keycap {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.58);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            line-height: 1.2;
+        }
+        .salami-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #f8fafc;
+            line-height: 1.15;
+            letter-spacing: 0.01em;
+        }
+        .salami-count-pill {
+            display: inline-block;
+            margin-top: 2px;
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            background: rgba(0, 0, 0, 0.52);
+            color: #e2e8f0;
+            line-height: 1.25;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        /* Seçili Slot 1: Klasik Salam (Derin Bordo-Kızıl) */
+        .salami-slot.slot-active[data-salami="klasik"] {
+            background: linear-gradient(180deg, #9f1239 0%, #4c0519 100%);
+            border: 2px solid #fb7185;
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 10px 24px rgba(244, 63, 94, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .salami-slot.slot-active[data-salami="klasik"] .salami-name { color: #ffffff; font-weight: 800; }
+        .salami-slot.slot-active[data-salami="klasik"] .salami-count-pill {
+            background: rgba(0, 0, 0, 0.55); color: #ffe4e6; border-color: rgba(251, 113, 133, 0.45);
+        }
+        /* Seçili Slot 2: Baharatlı Salam (Derin Pas-Kızıl) */
+        .salami-slot.slot-active[data-salami="baharatli"] {
+            background: linear-gradient(180deg, #9a3412 0%, #431407 100%);
+            border: 2px solid #fb923c;
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 10px 24px rgba(249, 115, 22, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .salami-slot.slot-active[data-salami="baharatli"] .salami-name { color: #ffffff; font-weight: 800; }
+        .salami-slot.slot-active[data-salami="baharatli"] .salami-count-pill {
+            background: rgba(0, 0, 0, 0.55); color: #ffedd5; border-color: rgba(251, 146, 60, 0.5);
+        }
+        /* Seçili Slot 3: Altın Salam (Derin Kehribar-Espresso) */
+        .salami-slot.slot-active[data-salami="altin"] {
+            background: linear-gradient(180deg, #92400e 0%, #3b1704 100%);
+            border: 2px solid #fbbf24;
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 10px 24px rgba(245, 158, 11, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+        .salami-slot.slot-active[data-salami="altin"] .salami-name { color: #fef3c7; font-weight: 800; }
+        .salami-slot.slot-active[data-salami="altin"] .salami-count-pill {
+            background: rgba(0, 0, 0, 0.58); color: #fde68a; border-color: rgba(251, 191, 36, 0.55);
+        }
+
+        /* Pembe Yuvarlak Nişangah (+ Sembolü Yok) */
+        #reticle {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 26px; height: 26px;
+            border-radius: 50%;
+            border: 2.5px solid #ff4da6;
+            box-shadow: 0 0 12px rgba(255, 77, 166, 0.80), inset 0 0 5px rgba(255, 77, 166, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 30;
+            transition: border-color 0.14s ease, box-shadow 0.14s ease, width 0.12s ease, height 0.12s ease, background 0.14s ease;
+        }
+        #reticle.reticle-hidden {
+            display: none !important;
+            opacity: 0 !important;
+            visibility: hidden !important;
+        }
+        #reticle.reticle-hover-cat {
+            width: 38px; height: 38px;
+            border-width: 3px;
+            border-color: #ff1e8a;
+            background: rgba(255, 77, 166, 0.18);
+            box-shadow: 0 0 22px rgba(255, 30, 138, 0.95), inset 0 0 9px rgba(255, 194, 224, 0.55);
+        }
+        #reticle.reticle-safe {
+            width: 30px; height: 30px;
+            border-color: #34d399;
+            background: rgba(16, 185, 129, 0.24);
+            box-shadow: 0 0 16px rgba(52, 211, 153, 0.92);
+        }
+        #reticleDot {
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: #ffd6ec;
+            box-shadow: 0 0 6px #ff4da6;
+        }
+        #reticleShield { display: none; font-size: 14px; line-height: 1; }
+        #reticleLabel {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 8px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.88);
+            color: #fde68a;
+            border: 1px solid rgba(255, 77, 166, 0.7);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+            display: none;
+        }
+        #reticle.reticle-hover-cat #reticleLabel { display: block; }
+        #reticle.reticle-safe #reticleDot { display: none; }
+        #reticle.reticle-safe #reticleLabel { display: none; }
+        #reticle.reticle-safe #reticleShield { display: block; }
+
+        @keyframes reticlePulse {
+            0%   { transform: translate(-50%, -50%) scale(1); }
+            45%  { transform: translate(-50%, -50%) scale(1.38); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+        .reticle-pulse { animation: reticlePulse 0.22s ease-out; }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(16, 185, 129, 0.55); }
+            50% { box-shadow: 0 0 26px rgba(52, 211, 153, 0.95); }
+        }
+        .safe-pill { animation: pulseGlow 1.6s infinite; }
+
+        #damageFlash {
+            position: fixed; inset: 0; pointer-events: none; z-index: 25;
+            background: radial-gradient(circle, transparent 45%, rgba(225, 29, 72, 0.55) 100%);
+            opacity: 0; transition: opacity 0.12s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D Sahne -->
+    <canvas id="game-canvas" tabindex="0"></canvas>
+
+    <!-- Hasar Efekti -->
+    <div id="damageFlash"></div>
+
+    <!-- Pembe Yuvarlak Nişangah -->
+    <div id="reticle" class="reticle-hidden">
+        <span id="reticleDot"></span>
+        <span id="reticleShield">🛡️</span>
+        <span id="reticleLabel"></span>
+    </div>
+
+    <!-- Hata Ekranı -->
+    <div id="errorOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center p-6" style="pointer-events:auto;">
+        <div class="glass-light rounded-3xl p-8 max-w-md w-full text-center text-slate-800">
+            <div class="text-5xl mb-3">⚠️</div>
+            <h2 class="text-2xl font-bold mb-2">Oyun Başlatılamadı</h2>
+            <p id="errorMessage" class="text-sm text-slate-600 mb-5">3D grafik kütüphanesi yüklenemedi.</p>
+            <button type="button" tabindex="-1" onclick="location.reload()" class="px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold shadow-lg cursor-pointer">
+                Yeniden Dene
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Ekranı -->
+    <div id="gameOverOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4" style="display:none; pointer-events:auto;">
+        <div class="glass-light rounded-3xl p-7 max-w-md w-full text-center text-slate-800">
+            <div class="text-5xl mb-2">😿</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Bayıldın!</h2>
+            <p class="text-sm text-slate-600 mt-2">Huysuz Kedi canını sıfırladı, ama merak etme — <strong>Kedideks koleksiyonun tamamen güvende!</strong></p>
+            <div id="gameOverStats" class="mt-4 bg-slate-100 rounded-2xl p-3 text-xs font-bold text-slate-700"></div>
+            <button id="restartBtn" type="button" tabindex="-1" class="mt-5 w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold shadow-lg cursor-pointer">
+                Tekrar Oyna
+            </button>
+        </div>
+    </div>
+
+    <!-- Başlangıç Ekranı -->
+    <div id="startOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-[2px]">
+        <div class="glass-light rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center text-slate-800">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold mb-2">
+                <span>🥩 3D Kedi Koleksiyon Oyunu</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 leading-tight">
+                Kedi Yakalama:<br><span class="text-rose-600">Salam Fırlat!</span>
+            </h1>
+            <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Güneşli çayırda <strong>17 farklı kedi türünü</strong> ve çok nadir <strong>✨ Parlak (Shiny)</strong> kedileri merkezdeki pembe yuvarlak nişangahla salam fırlatarak yakala!
+            </p>
+            <div id="startSaveSummary" class="hidden mt-3 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"></div>
+            <div class="grid grid-cols-2 gap-2 text-left text-xs bg-slate-100 rounded-2xl p-3 mt-4 text-slate-700 font-semibold">
+                <div>⌨️ <span class="text-slate-900">WASD / Oklar:</span> Yürü (Shift: Koş)</div>
+                <div>🦘 <span class="text-slate-900">Space:</span> Zıpla</div>
+                <div>🔒 <span class="text-slate-900">FPS Kilit:</span> Fare / Sürükle / Q-E</div>
+                <div>🥩 <span class="text-slate-900">Sol Tık / F:</span> Salam Fırlat</div>
+                <div>🎒 <span class="text-slate-900">1 - 2 - 3 / Teker:</span> Salam Seç</div>
+                <div>📖 <span class="text-slate-900">K / Tab:</span> Kedideks & Kayıt</div>
+            </div>
+            <button id="startBtn" type="button" tabindex="-1" class="mt-5 w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-lg font-bold shadow-xl transition transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
+                Oyuna Başla
+            </button>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden fixed inset-0 z-20 pointer-events-none">
+        <!-- Sol Üst -->
+        <div class="absolute top-3 left-3 flex flex-col gap-2 w-56 sm:w-64">
+            <div class="glass rounded-2xl p-2.5 text-white shadow-lg">
+                <div class="flex justify-between items-center text-xs font-bold mb-1">
+                    <span>❤️ Can</span>
+                    <span id="hpText">100 / 100</span>
+                </div>
+                <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-white/10">
+                    <div id="hpBar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+                </div>
+                <div class="flex justify-between items-center mt-2 text-xs font-semibold text-slate-100">
+                    <span>🏆 <b id="scoreText" class="text-amber-300">0</b></span>
+                    <span id="comboText" class="text-emerald-300 hidden">x2 Kombo!</span>
+                    <span>📖 <b id="dexHudText" class="text-sky-300">0/17</b></span>
+                </div>
+            </div>
+            <div id="companionBadge" class="hidden glass rounded-2xl px-3 py-1.5 text-xs font-bold text-pink-200 flex items-center gap-2 shadow-md">
+                <span>♥</span>
+                <span id="companionBadgeText">Yoldaş: -</span>
+            </div>
+        </div>
+
+        <!-- Sağ Üst -->
+        <div class="hud-interactive absolute top-3 right-3 flex flex-col items-end gap-2">
+            <div class="flex flex-wrap justify-end gap-1.5 pointer-events-auto">
+                <button id="lockStatusBtn" type="button" tabindex="-1" class="glass rounded-xl px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5 shadow-md" title="FPS Fare Kilidini Aç (L)">
+                    <span id="lockDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="lockStatusLabel">🔒 FPS Kilit</span>
+                </button>
+                <button id="fullscreenBtn" type="button" tabindex="-1" class="glass rounded-xl px-2.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer shadow-md" title="Tam Ekran">
+                    ⛶
+                </button>
+                <button id="kedideksBtn" type="button" tabindex="-1" class="glass rounded-xl px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5 shadow-md">
+                    <span>📖</span> Kedideks <span id="dexBadge" class="bg-amber-400 text-slate-900 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">0/17</span>
+                </button>
+                <button id="muteBtn" type="button" tabindex="-1" class="glass rounded-xl px-2.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer shadow-md" title="Ses Aç/Kapat (V)">
+                    🔊
+                </button>
+            </div>
+            <div class="glass rounded-full p-1.5 shadow-lg">
+                <canvas id="radarCanvas" width="128" height="128" class="rounded-full block"></canvas>
+            </div>
+        </div>
+
+        <!-- Güvenli Bölge Rozeti -->
+        <div id="safeZoneBadge" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-emerald-700/95 text-white text-xs sm:text-sm font-bold border-2 border-emerald-300 safe-pill whitespace-nowrap">
+            🛡️ Güvenli Bölge · Can Doluyor · Salam Atılamaz
+        </div>
+
+        <!-- Bildirim (Toast) -->
+        <div id="toastContainer" class="absolute top-16 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 w-full max-w-md px-3"></div>
+
+        <!-- Alt Orta: Yüksek Kontrastlı Salam Hotbar -->
+        <div class="hud-interactive absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
+            <div id="aimHintBadge" class="px-3 py-1 rounded-full bg-slate-900/82 text-white text-[11px] font-semibold whitespace-nowrap border border-white/20 shadow-md">
+                🔒 FPS Kilit: Ekrana tıkla veya Sürükle / Q-E ile dön · Sol tık / F ile merkezden salam fırlat
+            </div>
+            <div class="flex items-center gap-2.5 pointer-events-auto">
+                <button type="button" tabindex="-1" data-salami="klasik" class="salami-slot slot-active">
+                    <span class="salami-keycap">1</span>
+                    <div class="w-7 h-7 rounded-full bg-rose-700 border-2 border-rose-300 relative overflow-hidden shrink-0 shadow-inner">
+                        <span class="w-1.5 h-1.5 bg-pink-100 rounded-full absolute top-1 left-1"></span>
+                        <span class="w-1.5 h-1.5 bg-pink-100 rounded-full absolute bottom-1 right-1"></span>
+                    </div>
+                    <div class="text-left leading-tight">
+                        <div class="salami-name">Klasik</div>
+                        <div class="salami-count-pill">∞</div>
+                    </div>
+                </button>
+                <button type="button" tabindex="-1" data-salami="baharatli" class="salami-slot">
+                    <span class="salami-keycap">2</span>
+                    <div class="w-7 h-7 rounded-full bg-orange-700 border-2 border-orange-300 relative overflow-hidden shrink-0 shadow-inner">
+                        <span class="w-1.5 h-1.5 bg-yellow-300 rounded-full absolute top-1 left-1"></span>
+                        <span class="w-1.5 h-1.5 bg-red-950 rounded-full absolute bottom-1 right-1"></span>
+                    </div>
+                    <div class="text-left leading-tight">
+                        <div class="salami-name">Baharatlı</div>
+                        <div id="countBaharatli" class="salami-count-pill">×12</div>
+                    </div>
+                </button>
+                <button type="button" tabindex="-1" data-salami="altin" class="salami-slot">
+                    <span class="salami-keycap">3</span>
+                    <div class="w-7 h-7 rounded-full bg-amber-600 border-2 border-amber-300 relative overflow-hidden shrink-0 shadow-inner">
+                        <span class="w-2 h-2 bg-yellow-100 rounded-full absolute top-1 left-1.5"></span>
+                    </div>
+                    <div class="text-left leading-tight">
+                        <div class="salami-name">Altın</div>
+                        <div id="countAltin" class="salami-count-pill">×5</div>
+                    </div>
+                </button>
+            </div>
+            <div class="text-[10px] text-white font-semibold bg-slate-900/75 px-3 py-0.5 rounded-full whitespace-nowrap border border-white/15">
+                WASD: Yürü · Shift: Koş · Space: Zıpla · Q/E: Dön · L: FPS Kilit · V: Ses · 1-3: Salam · K/Tab: Kedideks · C: Nişangah
+            </div>
+        </div>
+    </div>
+
+    <!-- Kedideks / Kayıt & Kontroller Modalı -->
+    <div id="kedideksModal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4" style="display:none; pointer-events:none;">
+        <div class="glass-light rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 bg-white">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">📖 Kedideks & Kayıt</h2>
+                    <p id="dexProgressText" class="text-xs font-bold text-emerald-700">0 / 17 Tür Keşfedildi · 0 ✨ Parlak</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="storageStatusBadge" class="hidden sm:inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">🟢 Yerel Kayıt Aktif</span>
+                    <button id="dexBackBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">
+                        Oyuna Dön
+                    </button>
+                    <button id="dexCloseBtn" type="button" tabindex="-1" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-lg font-bold cursor-pointer flex items-center justify-center" title="Kapat">
+                        ×
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between flex-wrap gap-2 px-5 py-2.5 bg-slate-100 border-b border-slate-200">
+                <div class="flex items-center gap-2">
+                    <button id="tabDexBtn" type="button" tabindex="-1" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white cursor-pointer">🐱 Kedideks (17 Tür)</button>
+                    <button id="tabSaveBtn" type="button" tabindex="-1" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-800 border border-slate-300 cursor-pointer">💾 Kayıt & Paylaş</button>
+                </div>
+                <div id="dexFilterWrap" class="flex items-center gap-1.5">
+                    <button type="button" tabindex="-1" data-filter="all" class="dex-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white cursor-pointer">Tümü</button>
+                    <button type="button" tabindex="-1" data-filter="caught" class="dex-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-800 cursor-pointer">Yakalananlar</button>
+                    <button type="button" tabindex="-1" data-filter="missing" class="dex-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-800 cursor-pointer">Eksikler</button>
+                </div>
+            </div>
+
+            <div id="dexTabPanel" class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 bg-slate-50 flex-1"></div>
+
+            <div id="saveTabPanel" class="hidden p-5 overflow-y-auto bg-slate-50 flex-1 space-y-4">
+                <div id="saveStatusBanner" class="rounded-2xl p-3 text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                    🟢 Yerel Kayıt Aktif
+                </div>
+
+                <!-- Sakin Kontrol Bilgilendirme Notu -->
+                <div class="rounded-2xl p-3.5 text-xs bg-slate-100 border border-slate-300 text-slate-700 leading-relaxed">
+                    <strong>🎮 Kontroller Hakkında:</strong> <em>Serbest FPS</em> ve <em>İmleç Nişan</em> modları Google Sites ve benzeri gömülü sayfalarda fare kilidi (Pointer Lock) gerekmeden sorunsuz çalışır. Gerçek 1:1 FPS fare kilidi ve otomatik yerel kayıt için <code>kedi_yakalama.html</code> dosyasını tarayıcıda doğrudan açabilirsin.
+                </div>
+
+                <!-- Google Sites & FPS Kilit Bilgilendirme Notu -->
+                <div class="rounded-2xl p-3.5 text-xs bg-sky-50 border border-sky-200 text-sky-900 leading-relaxed">
+                    <strong>🌐 Google Sites & FPS Kilit Notu:</strong> Google Sites içine gömülü sayfada tarayıcılar fare kilidini ve yerel kaydı kısıtlar. Arkadaşlarının tam <strong>FPS Kilit</strong> ile oynaması için bu HTML dosyasını <strong>GitHub Pages / Netlify Drop / Cloudflare Pages</strong>'e yükleyip Google Sites'a buton/link olarak ekleyebilirsin. Gömülü sayfada ise <strong>Sürükle + Q/E + F</strong> ile merkez kilitli FPS olarak sorunsuz oynanır.
+                </div>
+
+                <!-- Fare Hassasiyeti Ayarı -->
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between gap-4">
+                    <div>
+                        <div class="text-sm font-bold text-slate-800">🖱️ Fare Hassasiyeti</div>
+                        <div class="text-[11px] text-slate-500">FPS Kilit ve sürükleyerek dönme hızı</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="mouseSensSlider" type="range" min="0.0010" max="0.0050" step="0.0002" value="0.0022" class="w-32 sm:w-40 accent-emerald-600 cursor-pointer">
+                        <span id="mouseSensVal" class="text-xs font-bold text-slate-800 w-10 text-right">2.2</span>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                    <h3 class="text-sm font-bold text-slate-800">📤 Kayıt Kodunu Dışa Aktar</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="exportCodeBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                            📋 Kayıt Kodunu Oluştur & Kopyala
+                        </button>
+                        <button id="downloadJsonBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                            ⬇️ Dosya İndir (.json)
+                        </button>
+                    </div>
+                    <textarea id="exportCodeBox" readonly rows="3" placeholder="Kayıt kodu burada oluşturulacak..." class="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400 select-text" style="user-select:text; -webkit-user-select:text;"></textarea>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                    <h3 class="text-sm font-bold text-slate-800">📥 Kayıt Kodu / Dosya Yükle</h3>
+                    <textarea id="importCodeBox" rows="3" placeholder="KEDI1:... kayıt kodunu veya JSON yedeğini buraya yapıştır..." class="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400 select-text" style="user-select:text; -webkit-user-select:text;"></textarea>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="importCodeBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                            ✅ Kayıt Kodu Yükle
+                        </button>
+                        <button id="uploadJsonBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+                            📂 Dosya Yükle (.json)
+                        </button>
+                        <input id="importFileInput" type="file" accept=".json,application/json,text/plain" class="hidden">
+                    </div>
+                </div>
+
+                <div class="bg-rose-50 rounded-2xl p-4 border border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-rose-900">🗑️ Kaydı Sıfırla</h3>
+                        <p class="text-xs text-rose-700">Tüm yakalanan kediler, skor ve salam stokları sıfırlanır.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="resetSaveBtn" type="button" tabindex="-1" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                            Kaydı Sıfırla
+                        </button>
+                        <div id="resetConfirmGroup" class="hidden flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-rose-900">Emin misin?</span>
+                            <button id="resetYesBtn" type="button" tabindex="-1" class="px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer">Evet</button>
+                            <button id="resetCancelBtn" type="button" tabindex="-1" class="px-3 py-1.5 rounded-xl bg-slate-300 hover:bg-slate-400 text-slate-900 text-xs font-bold cursor-pointer">Vazgeç</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // ============================================================
+        // HATA KORUMASI & CDN KONTROLÜ
+        // ============================================================
+        function showFatalError(msg) {
+            try {
+                var ov = document.getElementById('errorOverlay');
+                var tx = document.getElementById('errorMessage');
+                if (tx) tx.textContent = msg;
+                if (ov) { ov.classList.remove('hidden'); ov.style.display = 'flex'; }
+            } catch (_) {}
+        }
+
+        window.onerror = function(message, source, lineno) {
+            showFatalError('Hata: ' + message + ' (Satır ' + lineno + ')');
+            return false;
+        };
+
+        if (typeof THREE === 'undefined') {
+            showFatalError('Three.js 3D kütüphanesi yüklenemedi. Lütfen internet bağlantınızı kontrol edip sayfayı yenileyin.');
+            return;
+        }
+
+        // ============================================================
+        // SAFE STORAGE
+        // ============================================================
+        var SAVE_KEY = 'kedi_yakalama_save_v6';
+        var memoryStore = {};
+        var storageMode = 'memory';
+
+        function probeStorage(st) {
+            try {
+                if (!st) return false;
+                var testKey = '__kedi_probe__';
+                st.setItem(testKey, '1');
+                st.removeItem(testKey);
+                return true;
+            } catch (_) { return false; }
+        }
+
+        (function detectStorageMode() {
+            try { if (typeof window.localStorage !== 'undefined' && probeStorage(window.localStorage)) { storageMode = 'local'; return; } } catch (_) {}
+            try { if (typeof window.sessionStorage !== 'undefined' && probeStorage(window.sessionStorage)) { storageMode = 'session'; return; } } catch (_) {}
+            storageMode = 'memory';
+        })();
+
+        var safeStorage = {
+            getItem: function(key) {
+                try {
+                    if (storageMode === 'local') return window.localStorage.getItem(key);
+                    if (storageMode === 'session') return window.sessionStorage.getItem(key);
+                } catch (_) {}
+                return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+            },
+            setItem: function(key, val) {
+                memoryStore[key] = String(val);
+                try {
+                    if (storageMode === 'local') { window.localStorage.setItem(key, String(val)); return true; }
+                    if (storageMode === 'session') { window.sessionStorage.setItem(key, String(val)); return true; }
+                } catch (_) { storageMode = 'memory'; }
+                return false;
+            },
+            removeItem: function(key) {
+                delete memoryStore[key];
+                try {
+                    if (storageMode === 'local') window.localStorage.removeItem(key);
+                    else if (storageMode === 'session') window.sessionStorage.removeItem(key);
+                } catch (_) {}
+            },
+            isLocalActive: function() { return storageMode === 'local'; }
+        };
+
+        function encodeSaveCode(obj) {
+            var json = JSON.stringify(obj);
+            var bytes = new TextEncoder().encode(json);
+            var bin = '';
+            for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return 'KEDI1:' + btoa(bin);
+        }
+
+        function decodeSaveCode(raw) {
+            var txt = (raw || '').trim();
+            if (!txt) throw new Error('Boş kayıt kodu!');
+            var jsonStr = '';
+            if (txt.indexOf('KEDI1:') === 0) {
+                var b64 = txt.slice(6).replace(/\s+/g, '');
+                var bin = atob(b64);
+                var bytes = new Uint8Array(bin.length);
+                for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                jsonStr = new TextDecoder().decode(bytes);
+            } else {
+                jsonStr = txt;
+            }
+            var data = JSON.parse(jsonStr);
+            if (!data || typeof data !== 'object') throw new Error('Geçersiz kayıt formatı!');
+            return data;
+        }
+
+        function copyTextSafe(text) {
+            var ok = false;
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    var p = navigator.clipboard.writeText(text);
+                    if (p && typeof p.catch === 'function') p.catch(function() {});
+                    ok = true;
+                }
+            } catch (_) {}
+            try {
+                var ta = document.getElementById('exportCodeBox');
+                if (ta) {
+                    ta.value = text;
+                    ta.focus();
+                    ta.select();
+                    if (document.execCommand && document.execCommand('copy')) ok = true;
+                    ta.blur();
+                }
+            } catch (_) {}
+            return ok;
+        }
+
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            var rad = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + rad, y);
+            ctx.lineTo(x + w - rad, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+            ctx.lineTo(x + w, y + h - rad);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+            ctx.lineTo(x + rad, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+            ctx.lineTo(x, y + rad);
+            ctx.quadraticCurveTo(x, y, x + rad, y);
+            ctx.closePath();
+        }
+
+        // ============================================================
+        // SABİTLER
+        // ============================================================
+        var WORLD_RADIUS = 46;
+        var HEAL_RADIUS = 5.2;
+        var CAT_FORBIDDEN_RADIUS = 6.5;
+        var PLAYER_RADIUS = 0.55;
+        var EYE_HEIGHT = 1.72;
+        var GRAVITY = 24.0;
+        var SALAMI_GRAVITY = 16.0;
+        var THROW_SPEED = 24.0;
+        var JUMP_VEL = 10.6;
+        var TURN_SPEED = 2.25;
+        var ACTIVE_WILD_CAT_TARGET = 13;
+        var SHINY_RATE = 0.04;
+        var MAX_ACTIVE_WILD_SHINY = 1;
+        var MAX_PITCH = 1.22; // ±70 derece
+
+        var RARITY_COLORS = {
+            'Yaygın': '#cbd5e1',
+            'Sıradışı': '#4ade80',
+            'Nadir': '#38bdf8',
+            'Epik': '#c084fc',
+            'Efsanevi': '#fbbf24',
+            'Mitik': '#f472b6'
+        };
+
+        var CONTROL_LABELS = {
+            freeFps: '[M] 🔄 Serbest FPS',
+            cursor: '[M] 🎯 İmleç Nişan',
+            locked: '[M] 🔒 FPS Kilit'
+        };
+        var CONTROL_HINTS = {
+            freeFps: '🔄 Serbest FPS: Fare yukarı/aşağı ile gökyüzüne/yere bak · Sol tık / F ile fırlat',
+            cursor: '🎯 İmleç Nişan: Pembe halkayı kediye götür & tıkla · Sürükle / Kenar / Q-E ile dön',
+            locked: '🔒 FPS Kilit: Fare kilitli · Sol tık / F ile salam fırlat · M ile mod değiştir'
+        };
+
+        // ============================================================
+        // SES SİSTEMİ
+        // ============================================================
+        function SoundEngine() {
+            this.ctx = null;
+            this.muted = false;
+            this.lastHealTone = 0;
+        }
+        SoundEngine.prototype.unlock = function() {
+            try {
+                if (!this.ctx) {
+                    var AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    var p = this.ctx.resume();
+                    if (p && typeof p.catch === 'function') p.catch(function() {});
+                }
+            } catch (_) {}
+        };
+        SoundEngine.prototype.playTone = function(freq, dur, type, vol, endFreq) {
+            if (this.muted || !this.ctx) return;
+            try {
+                var t = this.ctx.currentTime;
+                var osc = this.ctx.createOscillator();
+                var gain = this.ctx.createGain();
+                osc.type = type || 'sine';
+                osc.frequency.setValueAtTime(freq, t);
+                if (endFreq !== undefined && endFreq !== null) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+                gain.gain.setValueAtTime(0.001, t);
+                gain.gain.linearRampToValueAtTime(vol || 0.08, t + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(t); osc.stop(t + dur + 0.02);
+            } catch (_) {}
+        };
+        SoundEngine.prototype.playThrow = function() { this.playTone(320, 0.14, 'triangle', 0.09, 620); };
+        SoundEngine.prototype.playJump = function() { this.playTone(210, 0.12, 'sine', 0.07, 420); };
+        SoundEngine.prototype.playTick = function() { this.playTone(540, 0.07, 'square', 0.04, 420); };
+        SoundEngine.prototype.playBlocked = function() { this.playTone(170, 0.15, 'sawtooth', 0.06, 120); };
+        SoundEngine.prototype.playHurt = function() { this.playTone(180, 0.22, 'sawtooth', 0.1, 80); };
+        SoundEngine.prototype.playPickup = function() { this.playTone(620, 0.18, 'triangle', 0.08, 980); };
+        SoundEngine.prototype.playHeal = function() {
+            if (!this.ctx || this.muted) return;
+            var now = performance.now();
+            if (now - this.lastHealTone < 420) return;
+            this.lastHealTone = now;
+            this.playTone(523.25, 0.22, 'sine', 0.05, 659.25);
+        };
+        SoundEngine.prototype.playCatch = function(isRare) {
+            var self = this;
+            var notes = isRare ? [523, 659, 784, 1046, 1318] : [523, 659, 784, 1046];
+            notes.forEach(function(f, i) { setTimeout(function() { self.playTone(f, 0.26, 'triangle', 0.09); }, i * 75); });
+        };
+        SoundEngine.prototype.playEscape = function() { this.playTone(340, 0.2, 'sawtooth', 0.06, 180); };
+        SoundEngine.prototype.playShinySpawn = function() {
+            var self = this;
+            [880, 1175, 1568].forEach(function(f, i) { setTimeout(function() { self.playTone(f, 0.35, 'sine', 0.08); }, i * 95); });
+        };
+        var sound = new SoundEngine();
+
+        // ============================================================
+        // PROSEDÜREL DOKULAR
+        // ============================================================
+        function createGrassTexture() {
+            var c = document.createElement('canvas'); c.width = c.height = 256;
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = '#5bb04a'; ctx.fillRect(0, 0, 256, 256);
+            for (var i = 0; i < 900; i++) {
+                ctx.fillStyle = i % 3 === 0 ? '#4c9e3d' : (i % 3 === 1 ? '#6dc25b' : '#7fd16b');
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 4 + Math.random() * 6);
+            }
+            var tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(14, 14);
+            return tex;
+        }
+
+        function createSalamiTexture(type) {
+            var c = document.createElement('canvas'); c.width = c.height = 128;
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = type === 'altin' ? '#f59e0b' : (type === 'baharatli' ? '#b91c1c' : '#c0394b');
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.strokeStyle = type === 'altin' ? '#fef08a' : (type === 'baharatli' ? '#450a0a' : '#641e27');
+            ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2); ctx.stroke();
+            for (var i = 0; i < 36; i++) {
+                var a = Math.random() * Math.PI * 2, d = Math.random() * 48;
+                ctx.fillStyle = type === 'altin' ? '#fef9c3' : (type === 'baharatli' && i % 3 === 0 ? '#fbbf24' : '#ffe4e6');
+                ctx.beginPath(); ctx.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 2 + Math.random() * 4.5, 0, Math.PI * 2); ctx.fill();
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createTabbyTexture(base, stripe) {
+            var c = document.createElement('canvas'); c.width = c.height = 128;
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = base; ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = stripe;
+            for (var y = 8; y < 128; y += 22) ctx.fillRect(0, y, 128, 8);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createCalicoTexture() {
+            var c = document.createElement('canvas'); c.width = c.height = 128;
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff9f0'; ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = '#ea580c';
+            ctx.beginPath(); ctx.arc(34, 42, 34, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(98, 96, 26, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#27272a';
+            ctx.beginPath(); ctx.arc(94, 34, 28, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(30, 102, 24, 0, Math.PI * 2); ctx.fill();
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createBengalTexture() {
+            var c = document.createElement('canvas'); c.width = c.height = 128;
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = '#d99a44'; ctx.fillRect(0, 0, 128, 128);
+            for (var i = 0; i < 20; i++) {
+                var x = Math.random() * 128, y = Math.random() * 128, r = 6 + Math.random() * 6;
+                ctx.fillStyle = '#3b210e';
+                ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.72, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#a86320';
+                ctx.beginPath(); ctx.ellipse(x, y, r * 0.55, r * 0.4, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createCosmicTexture() {
+            var c = document.createElement('canvas'); c.width = c.height = 128;
+            var ctx = c.getContext('2d');
+            var g = ctx.createLinearGradient(0, 0, 128, 128);
+            g.addColorStop(0, '#0f172a'); g.addColorStop(0.5, '#3b0764'); g.addColorStop(1, '#1e3a8a');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+            for (var i = 0; i < 55; i++) {
+                ctx.fillStyle = i % 3 === 0 ? '#fde047' : '#ffffff';
+                ctx.beginPath(); ctx.arc(Math.random() * 128, Math.random() * 128, 0.8 + Math.random() * 1.4, 0, Math.PI * 2); ctx.fill();
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createNameplateTexture(cfg, isShiny, isCompanion) {
+            var w = 512, h = 136;
+            var c = document.createElement('canvas'); c.width = w; c.height = h;
+            var ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, w, h);
+
+            var rarCol = RARITY_COLORS[cfg.rarity] || '#cbd5e1';
+            var borderCol = isShiny ? '#facc15' : (isCompanion ? '#f472b6' : rarCol);
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+            ctx.strokeStyle = borderCol;
+            ctx.lineWidth = isShiny ? 10 : 7;
+            drawRoundedRect(ctx, 14, 14, w - 28, h - 28, 34);
+            ctx.fill(); ctx.stroke();
+
+            var line1 = isCompanion ? ('♥ YOLDAŞ · ' + cfg.name) : (isShiny ? ('✨ PARLAK ' + cfg.name) : (cfg.name + ' · ' + cfg.rarity));
+            ctx.font = 'bold 36px Fredoka, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = isShiny ? '#fde047' : (isCompanion ? '#fbcfe8' : '#ffffff');
+            ctx.fillText(line1, w / 2, isShiny ? 54 : 68);
+
+            if (isShiny) {
+                ctx.font = 'bold 26px Fredoka, sans-serif';
+                ctx.fillStyle = '#fef08a';
+                ctx.fillText('SHINY · ' + cfg.rarity.toUpperCase(), w / 2, 98);
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        // ============================================================
+        // 17 ÖZGÜN KEDİ TÜRÜ
+        // ============================================================
+        var CAT_SPECIES = {
+            tekir:    { id: 'tekir',    name: 'Tekir',         rarity: 'Yaygın',   points: 10,  speed: 4.1, baseChance: 0.78, scale: 1.00, icon: '🐯', desc: 'Klasik çizgili mahalle kedisi.', headColor: 0xf2913d, earInner: 0xffb3c1, bodyMat: function() { return new THREE.MeshStandardMaterial({ map: createTabbyTexture('#f2913d', '#b85716') }); } },
+            pamuk:    { id: 'pamuk',    name: 'Pamuk',         rarity: 'Yaygın',   points: 10,  speed: 3.8, baseChance: 0.80, scale: 0.96, icon: '🤍', desc: 'Yumuşacık bembeyaz pofuduk kedi.', fluffy: true, headColor: 0xfffaf2, earInner: 0xffb6c8, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xfffaf2 }); } },
+            komur:    { id: 'komur',    name: 'Kömür',         rarity: 'Yaygın',   points: 14,  speed: 4.9, baseChance: 0.72, scale: 0.96, icon: '🐈‍⬛', desc: 'Çevik siyah kedi, kehribar gözlü.', glowEyes: 0xfacc15, headColor: 0x26262e, earInner: 0xb87687, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0x26262e }); } },
+            sarman:   { id: 'sarman',   name: 'Sarman',        rarity: 'Yaygın',   points: 12,  speed: 4.2, baseChance: 0.75, scale: 1.02, icon: '🧡', desc: 'Sıcak turuncu çizgili sevecen kedi.', headColor: 0xffa630, earInner: 0xffc2d1, bodyMat: function() { return new THREE.MeshStandardMaterial({ map: createTabbyTexture('#ffa630', '#d97706') }); } },
+            van:      { id: 'van',      name: 'Van Kedisi',    rarity: 'Sıradışı', points: 28,  speed: 4.7, baseChance: 0.62, scale: 1.00, icon: '💎', desc: 'Bir gözü mavi, bir gözü kehribar!', oddEyes: true, fluffy: true, headColor: 0xffffff, earInner: 0xb45309, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xffffff }); } },
+            ankara:   { id: 'ankara',   name: 'Ankara Kedisi', rarity: 'Sıradışı', points: 30,  speed: 4.4, baseChance: 0.60, scale: 1.04, icon: '❄️', desc: 'İpeksi beyaz ve çok kabarık kuyruklu.', fluffy: true, headColor: 0xfefce8, earInner: 0xffccd5, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xfefce8 }); } },
+            ucrenkli: { id: 'ucrenkli', name: 'Üçrenkli',      rarity: 'Sıradışı', points: 32,  speed: 4.5, baseChance: 0.60, scale: 0.98, icon: '🎨', desc: 'Şans getirdiğine inanılan alacalı kedi.', headColor: 0xfff9f0, earInner: 0xff9eb5, bodyMat: function() { return new THREE.MeshStandardMaterial({ map: createCalicoTexture() }); } },
+            huysuz:   { id: 'huysuz',   name: 'Huysuz Kedi',   rarity: 'Sıradışı', points: 45,  speed: 5.2, baseChance: 0.50, scale: 1.12, icon: '😾', desc: 'Güvenli alan dışında seni kovalayabilir!', grumpy: true, headColor: 0x7f1d1d, earInner: 0xf87171, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0x7f1d1d }); } },
+            altin:    { id: 'altin',    name: 'Altın Kedi',    rarity: 'Nadir',    points: 90,  speed: 5.6, baseChance: 0.36, scale: 1.06, icon: '🌟', desc: 'Parlak altın tüylü hızlı kedi.', skittish: true, headColor: 0xffcc33, earInner: 0xffe49e, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0xd98a00, emissiveIntensity: 0.3, roughness: 0.25, metalness: 0.45 }); } },
+            gece:     { id: 'gece',     name: 'Gece Gölgesi',  rarity: 'Nadir',    points: 95,  speed: 5.8, baseChance: 0.34, scale: 1.05, icon: '🌌', desc: 'Gece mavisi tüylü, parlayan camgöbeği gözlü.', skittish: true, glowEyes: 0x22d3ee, headColor: 0x1e1b4b, earInner: 0x8b5cf6, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0x1e1b4b, emissive: 0x4c1d95, emissiveIntensity: 0.35 }); } },
+            siyam:    { id: 'siyam',    name: 'Siyam',         rarity: 'Nadir',    points: 55,  speed: 4.8, baseChance: 0.52, scale: 0.98, icon: '🤎', desc: 'Krem gövdeli, safir gözlü zarif kedi.', siamese: true, glowEyes: 0x38bdf8, headColor: 0x4a2f1d, earInner: 0x2b1a0e, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xf5e6c8 }); } },
+            iskoc:    { id: 'iskoc',    name: 'İskoç Kıvrık',  rarity: 'Nadir',    points: 58,  speed: 3.7, baseChance: 0.54, scale: 1.06, icon: '🩶', desc: 'Tombul ve öne kıvrık kulaklı.', foldedEars: true, fluffy: true, glowEyes: 0xf59e0b, headColor: 0x7a8a99, earInner: 0x5c6873, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0x7a8a99 }); } },
+            sultan:   { id: 'sultan',   name: 'Sultan Kedi',   rarity: 'Epik',     points: 180, speed: 6.0, baseChance: 0.28, scale: 1.12, icon: '👑', desc: 'Altın taçlı asil çayır sultanı.', crown: true, skittish: true, headColor: 0xfff8dc, earInner: 0xfde047, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xeab308, emissiveIntensity: 0.26, roughness: 0.25, metalness: 0.3 }); } },
+            bengal:   { id: 'bengal',   name: 'Bengal',        rarity: 'Epik',     points: 110, speed: 6.2, baseChance: 0.36, scale: 1.04, icon: '🐆', desc: 'Leopar benekli, zıplayarak koşar.', hoppy: true, glowEyes: 0x10b981, headColor: 0xd99a44, earInner: 0x8c5522, bodyMat: function() { return new THREE.MeshStandardMaterial({ map: createBengalTexture() }); } },
+            sfenks:   { id: 'sfenks',   name: 'Sfenks',        rarity: 'Epik',     points: 105, speed: 5.7, baseChance: 0.38, scale: 0.94, icon: '👽', desc: 'Büyük kulaklı zarif tüysüz kedi.', bigEars: true, hoppy: true, headColor: 0xf0c2b0, earInner: 0xd98f7c, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xf0c2b0, roughness: 0.85 }); } },
+            karakulak:{ id: 'karakulak',name: 'Karakulak',     rarity: 'Efsanevi', points: 210, speed: 6.4, baseChance: 0.26, scale: 1.14, icon: '🦊', desc: 'Püsküllü sivri kulaklı vaşak.', lynxEars: true, shortTail: true, headColor: 0xc88a55, earInner: 0x1a1a1a, bodyMat: function() { return new THREE.MeshStandardMaterial({ color: 0xc88a55, roughness: 0.78 }); } },
+            kozmik:   { id: 'kozmik',   name: 'Kozmik Kedi',   rarity: 'Mitik',    points: 280, speed: 6.6, baseChance: 0.22, scale: 1.10, icon: '🪐', desc: 'Yıldızların arasından gelen efsane.', cosmicHalo: true, skittish: true, glowEyes: 0x22d3ee, headColor: 0x3b0764, earInner: 0xf472b6, bodyMat: function() { return new THREE.MeshStandardMaterial({ map: createCosmicTexture(), emissive: 0x4c1d95, emissiveIntensity: 0.45 }); } }
+        };
+        var SPECIES_KEYS = Object.keys(CAT_SPECIES);
+
+        // ============================================================
+        // SESSİZ POINTER LOCK DESTEK TESPİTİ (UYARI TOAST'I YOK!)
+        // ============================================================
+        function detectPointerLockSupport() {
+            try {
+                if (!('pointerLockElement' in document)) return false;
+                var canvas = document.getElementById('game-canvas');
+                if (!canvas || typeof canvas.requestPointerLock !== 'function') return false;
+                if (document.permissionsPolicy && typeof document.permissionsPolicy.allowsFeature === 'function') {
+                    if (!document.permissionsPolicy.allowsFeature('pointer-lock')) return false;
+                } else if (document.featurePolicy && typeof document.featurePolicy.allowsFeature === 'function') {
+                    if (!document.featurePolicy.allowsFeature('pointer-lock')) return false;
+                }
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // ============================================================
+        // MERKEZİ DURUM
+        // ============================================================
+        var scene, camera, yawObject, pitchObject, renderer, safeShieldMat, heldSalamiMesh = null;
+        var solidColliders = [];
+        var solidMeshes = [];
+        var cats = [];
+        var projectiles = [];
+        var particles = [];
+        var pickups = [];
+        var companionObj = null;
+        var shieldPulse = 0;
+
+        var gameStarted = false;
+        var gameOver = false;
+        var wikiOpen = false;
+        var activeWikiTab = 'dex';
+        var crosshairEnabled = true;
+        var isPointerLocked = false;
+        var dexFilter = 'all';
+        var mouseSens = 0.0022;
+        var throwCooldown = 0;
+
+        var keys = Object.create(null);
+        var isDragging = false;
+        var mouseDown = false;
+        var rightMouseDown = false;
+        var isOverHUD = false;
+        var dragMoved = 0;
+        var lastMouseX = 0;
+        var lastMouseY = 0;
+        var pendingMouseDX = 0;
+        var pendingMouseDY = 0;
+        var jumpBuffered = false;
+        var jumpBufferTimer = 0;
+        var coyoteTimer = 0;
+        var spaceJustPressed = false;
+        var lastTime = performance.now();
+        var elapsedTime = 0;
+        var autoSaveTimer = 0;
+
+        var yaw = 0, pitch = -0.05;
+
+        var salamiTextures = {
+            klasik: createSalamiTexture('klasik'),
+            baharatli: createSalamiTexture('baharatli'),
+            altin: createSalamiTexture('altin')
+        };
+
+        var state = {
+            hp: 100, maxHp: 100,
+            score: 0, highScore: 0,
+            combo: 0, bestCombo: 0, comboTimer: 0,
+            selectedSalami: 'klasik',
+            inventory: { baharatli: 12, altin: 5 },
+            dex: {},
+            companionSpecies: null, companionShiny: false,
+            player: { x: 0, y: 0, z: 16, vy: 0, grounded: true },
+            inSafeZone: false, headBobPhase: 0
+        };
+
+        // ============================================================
+        // KAYIT SİSTEMİ
+        // ============================================================
+        function buildSavePayload() {
+            var caughtCats = {};
+            Object.keys(state.dex).forEach(function(sp) {
+                var e = state.dex[sp];
+                if (e && e.count > 0) {
+                    caughtCats[sp] = { count: Number(e.count) || 0, shinyCount: e.shiny ? Math.max(1, Number(e.shinyCount) || 1) : 0 };
+                }
+            });
+            return {
+                v: 6,
+                caughtCats: caughtCats,
+                score: state.score,
+                highScore: Math.max(state.highScore, state.score),
+                bestCombo: state.bestCombo,
+                companionSpeciesId: state.companionSpecies || null,
+                companionShiny: !!state.companionShiny,
+                salamiStock: {
+                    spicy: Math.max(0, Number(state.inventory.baharatli) || 0),
+                    golden: Math.max(0, Number(state.inventory.altin) || 0)
+                },
+                mouseSens: mouseSens,
+                muted: !!sound.muted
+            };
+        }
+
+        function saveGame() {
+            try {
+                state.highScore = Math.max(state.highScore, state.score);
+                safeStorage.setItem(SAVE_KEY, JSON.stringify(buildSavePayload()));
+            } catch (_) {}
+        }
+
+        function applySaveData(data) {
+            if (!data || typeof data !== 'object') return false;
+            var newDex = {};
+            var srcCats = data.caughtCats || data.dex || {};
+            if (srcCats && typeof srcCats === 'object') {
+                Object.keys(srcCats).forEach(function(sp) {
+                    if (!CAT_SPECIES[sp]) return;
+                    var e = srcCats[sp];
+                    var cnt = Number(e && e.count) || 0;
+                    var shCnt = Number(e && (e.shinyCount || (e.shiny ? 1 : 0))) || 0;
+                    if (cnt > 0) newDex[sp] = { count: cnt, shiny: shCnt > 0, shinyCount: shCnt };
+                });
+            }
+            state.dex = newDex;
+            state.score = Math.max(0, Number(data.score) || 0);
+            state.highScore = Math.max(state.score, Number(data.highScore) || 0);
+            state.bestCombo = Math.max(0, Number(data.bestCombo) || 0);
+
+            if (data.salamiStock && typeof data.salamiStock === 'object') {
+                state.inventory.baharatli = Math.max(0, Number(data.salamiStock.spicy) || 0);
+                state.inventory.altin = Math.max(0, Number(data.salamiStock.golden) || 0);
+            }
+            var comp = data.companionSpeciesId || data.companionSpecies || null;
+            if (comp && CAT_SPECIES[comp] && state.dex[comp]) {
+                state.companionSpecies = comp;
+                state.companionShiny = !!(data.companionShiny && state.dex[comp].shiny);
+            }
+            if (typeof data.mouseSens === 'number' && Number.isFinite(data.mouseSens)) {
+                mouseSens = Math.max(0.0010, Math.min(0.0050, data.mouseSens));
+                var sl = document.getElementById('mouseSensSlider');
+                var sv = document.getElementById('mouseSensVal');
+                if (sl) sl.value = mouseSens;
+                if (sv) sv.textContent = (mouseSens * 1000).toFixed(1);
+            }
+            if (typeof data.muted === 'boolean') {
+                sound.muted = data.muted;
+                var mb = document.getElementById('muteBtn');
+                if (mb) mb.textContent = sound.muted ? '🔇' : '🔊';
+            }
+            updateCompanionMesh();
+            updateHUD();
+            syncStorageUI();
+            syncUI();
+            return true;
+        }
+
+        function loadGameOnStartup() {
+            try {
+                var raw = safeStorage.getItem(SAVE_KEY);
+                if (!raw) return;
+                var data = JSON.parse(raw);
+                if (applySaveData(data)) {
+                    var cnt = Object.keys(state.dex).length;
+                    var sum = document.getElementById('startSaveSummary');
+                    if (sum && (cnt > 0 || state.highScore > 0)) {
+                        sum.textContent = '💾 Kayıtlı İlerleme Yüklendi: ' + cnt + '/17 Tür · En Yüksek Skor: ' + state.highScore;
+                        sum.classList.remove('hidden');
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function syncStorageUI() {
+            var isLocal = safeStorage.isLocalActive();
+            var badgeText = isLocal ? '🟢 Yerel Kayıt Aktif' : '🟡 Kısıtlı Ortam — Kayıt Kodu ile Yedekle';
+            var clsLocal = 'bg-emerald-100 text-emerald-900 border-emerald-300';
+            var clsLimit = 'bg-amber-100 text-amber-900 border-amber-300';
+
+            var b1 = document.getElementById('storageStatusBadge');
+            if (b1) {
+                b1.textContent = badgeText;
+                b1.className = 'hidden sm:inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold border ' + (isLocal ? clsLocal : clsLimit);
+            }
+            var b2 = document.getElementById('saveStatusBanner');
+            if (b2) {
+                b2.textContent = badgeText;
+                b2.className = 'rounded-2xl p-3 text-xs font-bold border ' + (isLocal ? clsLocal : clsLimit);
+            }
+            var s1 = document.getElementById('saveScoreStat');
+            var s2 = document.getElementById('saveHighScoreStat');
+            var s3 = document.getElementById('saveBestComboStat');
+            var s4 = document.getElementById('saveDexStat');
+            if (s1) s1.textContent = state.score;
+            if (s2) s2.textContent = Math.max(state.highScore, state.score);
+            if (s3) s3.textContent = 'x' + state.bestCombo;
+            if (s4) s4.textContent = Object.keys(state.dex).length + ' / ' + SPECIES_KEYS.length;
+        }
+
+        // ============================================================
+        // GİRİŞ SIFIRLAMA & PASİF POINTER LOCK YÖNETİMİ
+        // ============================================================
+        function resetAllInputs() {
+            keys = Object.create(null);
+            isDragging = false;
+            mouseDown = false;
+            rightMouseDown = false;
+            dragMoved = 0;
+            pendingMouseDX = 0;
+            pendingMouseDY = 0;
+            jumpBuffered = false;
+            jumpBufferTimer = 0;
+            spaceJustPressed = false;
+            try {
+                if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') {
+                    var tag = document.activeElement.tagName;
+                    if (tag !== 'TEXTAREA' && tag !== 'INPUT') document.activeElement.blur();
+                }
+            } catch (_) {}
+        }
+
+        function sanitizePlayerPhysics() {
+            if (!Number.isFinite(state.player.x)) state.player.x = 0;
+            if (!Number.isFinite(state.player.z)) state.player.z = 16;
+            if (!Number.isFinite(state.player.vy)) state.player.vy = 0;
+            var gY = getSupportHeight(state.player.x, state.player.z, Math.max(0, state.player.y || 0), PLAYER_RADIUS);
+            if (!Number.isFinite(state.player.y) || state.player.y < gY) {
+                state.player.y = gY;
+                state.player.vy = 0;
+                state.player.grounded = true;
+            }
+            if (!Number.isFinite(yaw)) yaw = 0;
+            if (!Number.isFinite(pitch)) pitch = -0.05;
+            pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
+            applyCameraAngles();
+        }
+
+        function safeRequestPointerLock() {
+            var canvas = document.getElementById('game-canvas');
+            if (!canvas || typeof canvas.requestPointerLock !== 'function') return;
+            try {
+                var res = canvas.requestPointerLock();
+                if (res && typeof res.catch === 'function') {
+                    res.catch(function() {});
+                }
+            } catch (_) {}
+        }
+
+        function safeExitPointerLock() {
+            try {
+                if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+                    document.exitPointerLock();
+                }
+            } catch (_) {}
+        }
+
+        function applyCameraAngles() {
+            if (!yawObject || !pitchObject || !camera) return;
+            yawObject.rotation.set(0, yaw, 0);
+            pitchObject.rotation.set(pitch, 0, 0);
+            camera.rotation.set(0, 0, 0);
+            camera.up.set(0, 1, 0);
+        }
+
+        function focusCanvas() {
+            try {
+                var canvas = document.getElementById('game-canvas');
+                if (canvas) {
+                    canvas.tabIndex = 0;
+                    try { canvas.focus({ preventScroll: true }); }
+                    catch (e) { try { canvas.focus(); } catch (e2) {} }
+                }
+            } catch (_) {}
+        }
+
+        // ============================================================
+        // TEK MERKEZİ UI SENKRONİZASYONU
+        // ============================================================
+        function syncUI() {
+            var startOverlay = document.getElementById('startOverlay');
+            var gameOverOverlay = document.getElementById('gameOverOverlay');
+            var kedideksModal = document.getElementById('kedideksModal');
+            var hud = document.getElementById('hud');
+            var reticle = document.getElementById('reticle');
+            var safeBadge = document.getElementById('safeZoneBadge');
+            var lockDot = document.getElementById('lockDot');
+            var lockLabel = document.getElementById('lockStatusLabel');
+            var aimHint = document.getElementById('aimHintBadge');
+
+            if (startOverlay) {
+                startOverlay.classList.toggle('hidden', gameStarted);
+                startOverlay.style.display = gameStarted ? 'none' : 'flex';
+                startOverlay.style.pointerEvents = gameStarted ? 'none' : 'auto';
+            }
+            if (gameOverOverlay) {
+                gameOverOverlay.classList.toggle('hidden', !gameOver);
+                gameOverOverlay.style.display = gameOver ? 'flex' : 'none';
+            }
+            if (kedideksModal) {
+                kedideksModal.classList.toggle('hidden', !wikiOpen);
+                kedideksModal.style.display = wikiOpen ? 'flex' : 'none';
+                kedideksModal.style.pointerEvents = wikiOpen ? 'auto' : 'none';
+            }
+            if (hud) {
+                hud.classList.toggle('hidden', !gameStarted);
+                hud.style.display = gameStarted ? 'block' : 'none';
+            }
+
+            // Pembe yuvarlak nişangah HER ZAMAN ekranın tam merkezinde sabit
+            var showReticle = (gameStarted && !wikiOpen && !gameOver && crosshairEnabled);
+            if (reticle) {
+                reticle.style.left = '50%';
+                reticle.style.top = '50%';
+                reticle.classList.toggle('reticle-hidden', !showReticle);
+                reticle.classList.toggle('reticle-safe', state.inSafeZone);
+                reticle.classList.remove('reticle-hover-cat');
+            }
+
+            if (safeBadge) {
+                var showSafe = (gameStarted && !wikiOpen && !gameOver && state.inSafeZone);
+                safeBadge.classList.toggle('hidden', !showSafe);
+                safeBadge.style.display = showSafe ? 'block' : 'none';
+            }
+
+            if (lockDot) {
+                lockDot.className = 'w-2 h-2 rounded-full ' + (isPointerLocked ? 'bg-emerald-400' : 'bg-amber-400');
+            }
+            if (lockLabel) {
+                lockLabel.textContent = isPointerLocked ? '🔒 FPS Kilit Aktif' : '🔒 FPS Kilit (Sürükle / Q-E)';
+            }
+            if (aimHint) {
+                aimHint.textContent = isPointerLocked
+                    ? '🔒 FPS Kilit Aktif: Fare ile 360° bak · Sol tık / F ile merkezden salam fırlat'
+                    : '🖱️ Sürükle veya Q/E: Dön · Ekrana tıkla / L: FPS Kilit · Sol tık / F: Salam fırlat';
+            }
+        }
+
+        function startGame() {
+            sound.unlock();
+            gameStarted = true;
+            gameOver = false;
+            wikiOpen = false;
+            yaw = 0;
+            pitch = -0.05;
+            resetAllInputs();
+            sanitizePlayerPhysics();
+            lastTime = performance.now();
+            focusCanvas();
+            syncUI();
+            safeRequestPointerLock();
+        }
+
+        function openWiki(tab) {
+            if (!gameStarted || wikiOpen || gameOver) return;
+            wikiOpen = true;
+            activeWikiTab = tab || 'dex';
+            resetAllInputs();
+            safeExitPointerLock();
+            switchWikiTab(activeWikiTab);
+            renderKedideks();
+            syncStorageUI();
+            syncUI();
+        }
+
+        function closeWiki(fromUserClick) {
+            wikiOpen = false;
+            resetAllInputs();
+            sanitizePlayerPhysics();
+            lastTime = performance.now();
+            focusCanvas();
+            syncUI();
+            if (fromUserClick) safeRequestPointerLock();
+        }
+
+        function switchWikiTab(tab) {
+            activeWikiTab = tab;
+            var isDex = (tab === 'dex');
+            document.getElementById('dexTabPanel').classList.toggle('hidden', !isDex);
+            document.getElementById('dexFilterWrap').classList.toggle('hidden', !isDex);
+            document.getElementById('saveTabPanel').classList.toggle('hidden', isDex);
+
+            document.getElementById('tabDexBtn').className = isDex
+                ? 'px-4 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white cursor-pointer'
+                : 'px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-800 border border-slate-300 cursor-pointer';
+            document.getElementById('tabSaveBtn').className = !isDex
+                ? 'px-4 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white cursor-pointer'
+                : 'px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-800 border border-slate-300 cursor-pointer';
+
+            if (!isDex) {
+                syncStorageUI();
+                document.getElementById('resetSaveBtn').classList.remove('hidden');
+                document.getElementById('resetConfirmGroup').classList.add('hidden');
+            }
+        }
+
+        // ============================================================
+        // SAHNE KURULUMU
+        // ============================================================
+        function handleResize() {
+            var canvas = document.getElementById('game-canvas');
+            if (!canvas || !renderer || !camera) return;
+            var w = canvas.parentElement ? canvas.parentElement.clientWidth : window.innerWidth;
+            var h = canvas.parentElement ? canvas.parentElement.clientHeight : window.innerHeight;
+            if (!w || !h) { w = window.innerWidth; h = window.innerHeight; }
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        function initScene() {
+            var canvas = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0x9be2ff, 0.011);
+
+            yawObject = new THREE.Object3D();
+            yawObject.rotation.order = 'YXZ';
+            yawObject.position.set(state.player.x, EYE_HEIGHT, state.player.z);
+
+            pitchObject = new THREE.Object3D();
+            pitchObject.rotation.order = 'YXZ';
+            yawObject.add(pitchObject);
+
+            camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 300);
+            camera.position.set(0, 0, 0);
+            camera.rotation.set(0, 0, 0);
+            camera.up.set(0, 1, 0);
+            pitchObject.add(camera);
+            scene.add(yawObject);
+
+            heldSalamiMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.11, 0.11, 0.03, 14),
+                new THREE.MeshStandardMaterial({ map: salamiTextures.klasik, roughness: 0.4 })
+            );
+            heldSalamiMesh.position.set(0.32, -0.26, -0.52);
+            heldSalamiMesh.rotation.set(Math.PI / 2.2, 0.3, -0.2);
+            camera.add(heldSalamiMesh);
+
+            applyCameraAngles();
+
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            scene.add(new THREE.HemisphereLight(0xfffbeb, 0x4d7c0f, 0.92));
+            var sun = new THREE.DirectionalLight(0xfff7ed, 1.05);
+            sun.position.set(28, 42, 22);
+            sun.castShadow = true;
+            sun.shadow.mapSize.set(1024, 1024);
+            sun.shadow.camera.near = 5; sun.shadow.camera.far = 110;
+            var d = 46;
+            sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
+            sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+            scene.add(sun);
+
+            var sunMesh = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff7ad }));
+            sunMesh.position.set(60, 58, -50);
+            scene.add(sunMesh);
+
+            var cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+            for (var ci = 0; ci < 9; ci++) {
+                var cloud = new THREE.Group();
+                for (var cp = 0; cp < 3; cp++) {
+                    var puff = new THREE.Mesh(new THREE.SphereGeometry(2.6 + Math.random() * 1.6, 8, 8), cloudMat);
+                    puff.position.set(cp * 2.8 - 2.8, Math.random() * 0.8, (Math.random() - 0.5) * 1.5);
+                    puff.scale.y = 0.55;
+                    cloud.add(puff);
+                }
+                var ca = (ci / 9) * Math.PI * 2;
+                cloud.position.set(Math.cos(ca) * 58, 28 + Math.random() * 12, Math.sin(ca) * 58);
+                scene.add(cloud);
+            }
+
+            var groundMesh = new THREE.Mesh(
+                new THREE.CircleGeometry(WORLD_RADIUS + 14, 64),
+                new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.95 })
+            );
+            groundMesh.rotation.x = -Math.PI / 2; groundMesh.receiveShadow = true; scene.add(groundMesh);
+
+            var fenceMat = new THREE.MeshStandardMaterial({ color: 0x8d5b34, roughness: 0.9 });
+            for (var i = 0; i < 48; i++) {
+                var a = (i / 48) * Math.PI * 2;
+                var post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.9, 0.42), fenceMat);
+                post.position.set(Math.cos(a) * WORLD_RADIUS, 0.95, Math.sin(a) * WORLD_RADIUS);
+                post.rotation.y = -a; post.castShadow = true; scene.add(post);
+            }
+            var rail = new THREE.Mesh(new THREE.TorusGeometry(WORLD_RADIUS, 0.14, 6, 64), fenceMat);
+            rail.rotation.x = Math.PI / 2; rail.position.y = 1.35; scene.add(rail);
+
+            var grassMat = new THREE.MeshStandardMaterial({ color: 0x3f8f2d, roughness: 0.9 });
+            var flowerColors = [0xfef08a, 0xffffff, 0xf9a8d4, 0x93c5fd];
+            for (var j = 0; j < 130; j++) {
+                var fa = Math.random() * Math.PI * 2;
+                var fr = CAT_FORBIDDEN_RADIUS + 1 + Math.random() * (WORLD_RADIUS - CAT_FORBIDDEN_RADIUS - 3.5);
+                var fx = Math.cos(fa) * fr, fz = Math.sin(fa) * fr;
+                if (j % 3 === 0) {
+                    var fl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), new THREE.MeshStandardMaterial({ color: flowerColors[j % flowerColors.length] }));
+                    fl.position.set(fx, 0.18, fz); scene.add(fl);
+                } else {
+                    var tuft = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 5), grassMat);
+                    tuft.position.set(fx, 0.27, fz); scene.add(tuft);
+                }
+            }
+
+            // MERKEZ CAN DOLDURMA ALANI
+            var base = new THREE.Mesh(
+                new THREE.CylinderGeometry(HEAL_RADIUS, HEAL_RADIUS + 0.35, 0.18, 40),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
+            );
+            base.position.y = 0.09; base.receiveShadow = true; scene.add(base);
+
+            var ring = new THREE.Mesh(
+                new THREE.RingGeometry(HEAL_RADIUS - 0.5, HEAL_RADIUS, 48),
+                new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide })
+            );
+            ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; scene.add(ring);
+
+            safeShieldMat = new THREE.MeshBasicMaterial({
+                color: 0x34d399, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false
+            });
+            var shield = new THREE.Mesh(
+                new THREE.CylinderGeometry(CAT_FORBIDDEN_RADIUS, CAT_FORBIDDEN_RADIUS, 3.4, 40, 1, true),
+                safeShieldMat
+            );
+            shield.position.y = 1.7; scene.add(shield);
+
+            var heartBase = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+            heartBase.position.y = 0.35; scene.add(heartBase);
+
+            var healCrystal = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.55, 0),
+                new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.65 })
+            );
+            healCrystal.position.y = 1.55; healCrystal.name = 'healCrystal'; scene.add(healCrystal);
+
+            buildWorldProps();
+            spawnSalamiPickups();
+
+            window.addEventListener('resize', handleResize);
+            try {
+                if (typeof ResizeObserver !== 'undefined') {
+                    var ro = new ResizeObserver(function() { handleResize(); });
+                    ro.observe(document.body);
+                }
+            } catch (_) {}
+        }
+
+        function addBoxColliderProp(x, z, w, h, d, color) {
+            var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: color, roughness: 0.85 }));
+            mesh.position.set(x, h / 2, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+            solidColliders.push({ type: 'box', x: x, z: z, halfW: w / 2, halfD: d / 2, topY: h, mesh: mesh });
+            solidMeshes.push(mesh);
+        }
+
+        function addCylinderColliderProp(x, z, r, h, color, isTree) {
+            var mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), new THREE.MeshStandardMaterial({ color: color, roughness: 0.88 }));
+            mesh.position.set(x, h / 2, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+            solidColliders.push({ type: 'cyl', x: x, z: z, r: r, topY: isTree ? h + 2 : h, mesh: mesh });
+            solidMeshes.push(mesh);
+            if (isTree) {
+                var leaves = new THREE.Mesh(new THREE.ConeGeometry(r * 5.2, 4.8, 10), new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.8 }));
+                leaves.position.set(x, h + 1.6, z); leaves.castShadow = true; scene.add(leaves);
+            }
+        }
+
+        function buildWorldProps() {
+            addBoxColliderProp(13, 8, 3.6, 1.0, 3.6, 0x94a3b8);
+            addBoxColliderProp(17, 8, 3.2, 1.9, 3.2, 0x64748b);
+            addBoxColliderProp(21, 8, 3.0, 2.8, 3.0, 0x475569);
+            addBoxColliderProp(-14, 10, 3.2, 1.2, 2.6, 0x78716c);
+            addBoxColliderProp(-17, 12, 2.8, 2.1, 2.8, 0x57534e);
+            addBoxColliderProp(0, -16, 4.4, 1.3, 3.4, 0x78716c);
+            addBoxColliderProp(-10, -19, 3.2, 1.6, 3.2, 0x6b7280);
+            addBoxColliderProp(15, -17, 3.5, 1.4, 3.0, 0x78716c);
+            addBoxColliderProp(10, -11, 5.2, 0.95, 1.3, 0x7c4a24);
+            addBoxColliderProp(-12, -4, 1.3, 0.95, 5.0, 0x7c4a24);
+            var treeCoords = [
+                [-24, -18], [-28, 6], [-22, 24], [-6, 28], [12, 27],
+                [27, 19], [30, -4], [25, -24], [8, -31], [-14, -30],
+                [-33, -8], [33, 12], [-3, -24], [21, -2]
+            ];
+            for (var i = 0; i < treeCoords.length; i++) {
+                addCylinderColliderProp(treeCoords[i][0], treeCoords[i][1], 0.55, 3.6, 0x6b4226, true);
+            }
+        }
+
+        function spawnSalamiPickups() {
+            var spots = [
+                { x: 17, z: 8, y: 2.5, type: 'baharatli' },
+                { x: 21, z: 8, y: 3.4, type: 'altin' },
+                { x: -17, z: 12, y: 2.7, type: 'baharatli' },
+                { x: 0, z: -16, y: 1.9, type: 'baharatli' },
+                { x: -24, z: -8, y: 0.7, type: 'baharatli' },
+                { x: 25, z: -12, y: 0.7, type: 'altin' }
+            ];
+            for (var i = 0; i < spots.length; i++) {
+                var s = spots[i];
+                var m = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.38, 0.38, 0.12, 16),
+                    new THREE.MeshStandardMaterial({
+                        map: salamiTextures[s.type],
+                        emissive: s.type === 'altin' ? 0xf59e0b : 0xea580c,
+                        emissiveIntensity: 0.35
+                    })
+                );
+                m.position.set(s.x, s.y, s.z);
+                m.rotation.x = Math.PI / 2;
+                scene.add(m);
+                pickups.push({ mesh: m, type: s.type, baseY: s.y, active: true, respawnTimer: 0 });
+            }
+        }
+
+        function resolveHorizontal(nx, nz, radius, footY) {
+            var x = nx, z = nz;
+            for (var i = 0; i < solidColliders.length; i++) {
+                var col = solidColliders[i];
+                if (footY >= col.topY - 0.12) continue;
+                if (col.type === 'cyl') {
+                    var dx = x - col.x, dz = z - col.z;
+                    var dist = Math.hypot(dx, dz), minD = col.r + radius;
+                    if (dist < minD) {
+                        var push = minD - dist;
+                        x += (dist > 0.0001 ? dx / dist : 1) * push;
+                        z += (dist > 0.0001 ? dz / dist : 0) * push;
+                    }
+                } else {
+                    var minX = col.x - col.halfW, maxX = col.x + col.halfW;
+                    var minZ = col.z - col.halfD, maxZ = col.z + col.halfD;
+                    var cx = Math.max(minX, Math.min(x, maxX)), cz = Math.max(minZ, Math.min(z, maxZ));
+                    var dx2 = x - cx, dz2 = z - cz, distSq = dx2 * dx2 + dz2 * dz2;
+                    if (distSq < radius * radius) {
+                        var dist2 = Math.sqrt(distSq);
+                        if (dist2 > 0.0001) {
+                            var push2 = radius - dist2;
+                            x += (dx2 / dist2) * push2; z += (dz2 / dist2) * push2;
+                        } else {
+                            var ox = Math.min(Math.abs(x - minX), Math.abs(maxX - x));
+                            var oz = Math.min(Math.abs(z - minZ), Math.abs(maxZ - z));
+                            if (ox < oz) x = x < col.x ? minX - radius : maxX + radius;
+                            else z = z < col.z ? minZ - radius : maxZ + radius;
+                        }
+                    }
+                }
+            }
+            var ad = Math.hypot(x, z);
+            if (ad > WORLD_RADIUS - radius) { x = (x / ad) * (WORLD_RADIUS - radius); z = (z / ad) * (WORLD_RADIUS - radius); }
+            return { x: x, z: z };
+        }
+
+        function getSupportHeight(x, z, footY, radius) {
+            var bestY = 0;
+            for (var i = 0; i < solidColliders.length; i++) {
+                var col = solidColliders[i];
+                if (col.topY > footY + 0.35) continue;
+                if (col.type === 'cyl') {
+                    if (Math.hypot(x - col.x, z - col.z) <= col.r + radius * 0.65 && col.topY > bestY) bestY = col.topY;
+                } else {
+                    if (x >= col.x - col.halfW - radius * 0.55 && x <= col.x + col.halfW + radius * 0.55 &&
+                        z >= col.z - col.halfD - radius * 0.55 && z <= col.z + col.halfD + radius * 0.55 && col.topY > bestY) bestY = col.topY;
+                }
+            }
+            return bestY;
+        }
+
+        // ============================================================
+        // SAF 3D MERKEZ FPS SALAM FIRLATMA
+        // ============================================================
+        function segmentSphereHit(a, b, center, radius) {
+            var ab = new THREE.Vector3().subVectors(b, a);
+            var abLenSq = ab.lengthSq();
+            if (abLenSq < 0.00001) return a.distanceToSquared(center) <= radius * radius;
+            var t = new THREE.Vector3().subVectors(center, a).dot(ab) / abLenSq;
+            t = Math.max(0, Math.min(1, t));
+            var closest = new THREE.Vector3().copy(a).addScaledVector(ab, t);
+            return closest.distanceToSquared(center) <= radius * radius;
+        }
+
+        function spawnBurst(pos, color, count, speed, life) {
+            var cnt = count || 8, spd = speed || 4.2, lf = life || 0.55;
+            var mat = new THREE.MeshBasicMaterial({ color: color });
+            for (var i = 0; i < cnt; i++) {
+                var m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), mat);
+                m.position.copy(pos);
+                scene.add(m);
+                particles.push({
+                    mesh: m,
+                    vel: new THREE.Vector3((Math.random() - 0.5) * spd * 2, 1.8 + Math.random() * spd, (Math.random() - 0.5) * spd * 2),
+                    life: lf, maxLife: lf
+                });
+            }
+        }
+
+        function pulseReticle() {
+            var ret = document.getElementById('reticle');
+            if (!ret) return;
+            ret.classList.remove('reticle-pulse');
+            void ret.offsetWidth;
+            ret.classList.add('reticle-pulse');
+        }
+
+        function clampVal(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+        function throwSalami() {
+            if (!gameStarted || wikiOpen || gameOver || throwCooldown > 0) return;
+            sound.unlock();
+            if (state.inSafeZone) {
+                sound.playBlocked();
+                showToast('🛡️ Güvenli Bölgeden salam atılamaz!', 'bg-emerald-600');
+                return;
+            }
+            var type = state.selectedSalami;
+            if (type !== 'klasik') {
+                if ((state.inventory[type] || 0) <= 0) {
+                    selectSalami('klasik');
+                    showToast('Stok bitti, Klasik Salam seçildi.', 'bg-slate-700');
+                    return;
+                }
+                state.inventory[type]--;
+                updateHUD();
+                saveGame();
+            }
+
+            throwCooldown = 0.24;
+
+            yawObject.updateMatrixWorld(true);
+            camera.updateMatrixWorld(true);
+
+            var origin = new THREE.Vector3();
+            var dir = new THREE.Vector3();
+            camera.getWorldPosition(origin);
+            camera.getWorldDirection(dir).normalize();
+
+            var camQuat = new THREE.Quaternion();
+            camera.getWorldQuaternion(camQuat);
+            var camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat).normalize();
+            var camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camQuat).normalize();
+
+            var spawnPos = origin.clone()
+                .addScaledVector(camRight, 0.22)
+                .addScaledVector(camUp, -0.18)
+                .addScaledVector(dir, 0.65);
+            if (spawnPos.y < 0.35) spawnPos.y = 0.35;
+
+            // Saf merkez FPS balistiği: yapay vy sınırı yok!
+            var velocity = new THREE.Vector3(
+                dir.x * THROW_SPEED,
+                dir.y * THROW_SPEED + 1.8,
+                dir.z * THROW_SPEED
+            );
+
+            var disc = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.32, 0.08, 16),
+                new THREE.MeshStandardMaterial({ map: salamiTextures[type], roughness: 0.45 })
+            );
+            disc.position.copy(spawnPos);
+            disc.castShadow = true;
+            scene.add(disc);
+
+            var shadow = new THREE.Mesh(
+                new THREE.CircleGeometry(0.34, 16),
+                new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28, depthWrite: false })
+            );
+            shadow.rotation.x = -Math.PI / 2;
+            shadow.position.set(spawnPos.x, 0.04, spawnPos.z);
+            scene.add(shadow);
+
+            projectiles.push({
+                mesh: disc,
+                shadow: shadow,
+                type: type,
+                prevPos: spawnPos.clone(),
+                vel: velocity,
+                life: 4.5
+            });
+            pulseReticle();
+            sound.playThrow();
+        }
+
+        function startCatchSequence(cat, salamiType) {
+            if (cat.catching) return;
+            var bonus = salamiType === 'altin' ? 0.45 : (salamiType === 'baharatli' ? 0.22 : 0);
+            var chance = clampVal(cat.cfg.baseChance + bonus + (cat.isShiny ? -0.06 : 0), 0.18, 0.98);
+            var sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(1.15, 20, 16),
+                new THREE.MeshBasicMaterial({
+                    color: salamiType === 'altin' ? 0xfacc15 : (salamiType === 'baharatli' ? 0xf97316 : 0xfb7185),
+                    wireframe: true, transparent: true, opacity: 0.85
+                })
+            );
+            sphere.position.set(0, 0.78, 0);
+            cat.group.add(sphere);
+            cat.catching = { sphere: sphere, chance: chance, shakesLeft: Math.random() < 0.4 ? 2 : 3, timer: 0.55 };
+            sound.playTick();
+        }
+
+        function cancelCatch(cat, reason) {
+            if (!cat.catching) return;
+            cat.group.remove(cat.catching.sphere);
+            cat.catching = null; cat.dashTimer = 1.6;
+            sound.playEscape();
+            if (reason) showToast(reason, 'bg-amber-600');
+        }
+
+        function completeCatch(cat, idx) {
+            spawnBurst(cat.group.position.clone().add(new THREE.Vector3(0, 0.9, 0)), cat.isShiny ? 0xfde047 : 0x34d399, 18, 6.0, 0.8);
+            scene.remove(cat.group); cats.splice(idx, 1);
+
+            var sp = cat.species, isNew = !state.dex[sp];
+            if (!state.dex[sp]) state.dex[sp] = { count: 0, shiny: false, shinyCount: 0 };
+            state.dex[sp].count++;
+            if (cat.isShiny) { state.dex[sp].shiny = true; state.dex[sp].shinyCount = (state.dex[sp].shinyCount || 0) + 1; }
+
+            state.combo = state.comboTimer > 0 ? state.combo + 1 : 1;
+            state.bestCombo = Math.max(state.bestCombo, state.combo);
+            state.comboTimer = 8.0;
+            var pts = Math.round(cat.cfg.points * (cat.isShiny ? 2.5 : 1) * (1 + (state.combo - 1) * 0.25));
+            state.score += pts;
+            state.highScore = Math.max(state.highScore, state.score);
+
+            var bonusMsg = '';
+            if (cat.isShiny || cat.cfg.rarity === 'Efsanevi' || cat.cfg.rarity === 'Mitik') {
+                state.inventory.altin += 1; bonusMsg = ' (+1 Altın Salam!)';
+            } else if (Math.random() < 0.35) {
+                state.inventory.baharatli += 2; bonusMsg = ' (+2 Baharatlı Salam!)';
+            }
+
+            saveGame();
+            sound.playCatch(cat.isShiny || cat.cfg.rarity === 'Efsanevi' || cat.cfg.rarity === 'Mitik');
+            showToast((isNew ? '🎉 YENİ! ' : '✅ ') + (cat.isShiny ? '✨ PARLAK ' : '') + cat.cfg.name + ' yakalandı! +' + pts + bonusMsg, cat.isShiny ? 'bg-amber-500' : 'bg-emerald-600');
+            updateHUD(); spawnCat();
+        }
+
+        // ============================================================
+        // YOLDAŞ & KEDİDEKS
+        // ============================================================
+        function updateCompanionMesh() {
+            if (companionObj) { scene.remove(companionObj.group); companionObj = null; }
+            var badge = document.getElementById('companionBadge');
+            if (!state.companionSpecies || !CAT_SPECIES[state.companionSpecies]) {
+                if (badge) badge.classList.add('hidden');
+                return;
+            }
+            var cfg = CAT_SPECIES[state.companionSpecies];
+            companionObj = buildCatMesh(state.companionSpecies, state.companionShiny, true);
+            companionObj.group.scale.multiplyScalar(0.88);
+            companionObj.group.position.set(state.player.x + 1.4, 0, state.player.z);
+            companionObj.isCompanion = true;
+            scene.add(companionObj.group);
+            if (badge) badge.classList.remove('hidden');
+            var bt = document.getElementById('companionBadgeText');
+            if (bt) bt.textContent = 'Yoldaş: ' + (state.companionShiny ? '✨ ' : '') + cfg.name;
+        }
+
+        function renderKedideks() {
+            var grid = document.getElementById('dexTabPanel');
+            grid.innerHTML = '';
+            var discovered = 0, shinyTotal = 0;
+
+            for (var i = 0; i < SPECIES_KEYS.length; i++) {
+                var sp = SPECIES_KEYS[i];
+                var cfg = CAT_SPECIES[sp], entry = state.dex[sp];
+                if (entry && entry.count > 0) discovered++;
+                if (entry && entry.shiny) shinyTotal++;
+
+                if (dexFilter === 'caught' && !entry) continue;
+                if (dexFilter === 'missing' && entry) continue;
+
+                var card = document.createElement('div');
+                card.className = 'rounded-2xl p-3 border text-center flex flex-col justify-between transition ' +
+                    (entry ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-200/80 border-slate-300 opacity-80');
+                var rarCol = RARITY_COLORS[cfg.rarity] || '#cbd5e1';
+                var isComp = state.companionSpecies === sp;
+                card.innerHTML =
+                    '<div>' +
+                    '<div class="text-3xl mb-1">' + (entry ? cfg.icon : '❓') + '</div>' +
+                    '<div class="text-sm font-bold text-slate-900">' + (entry ? cfg.name : 'Bilinmiyor') + '</div>' +
+                    '<div class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1" style="background:' + rarCol + '44; color:#0f172a">' + cfg.rarity + '</div>' +
+                    '<div class="text-[11px] text-slate-600 mt-1">' + (entry ? cfg.desc : 'Bu türü henüz keşfetmedin.') + '</div>' +
+                    (entry ? '<div class="text-[11px] font-bold text-slate-800 mt-1">Yakalanan: ' + entry.count + '</div>' : '') +
+                    (entry && entry.shiny ? '<div class="text-[10px] font-bold text-amber-600 mt-0.5">✨ Parlak Yakalandı</div>' : '') +
+                    '</div>';
+                if (entry) {
+                    (function(speciesKey, conf, compActive) {
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.tabIndex = -1;
+                        btn.className = 'mt-2 w-full py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ' +
+                            (compActive ? 'bg-pink-600 hover:bg-pink-700 text-white' : 'bg-slate-900 hover:bg-emerald-600 text-white');
+                        btn.textContent = compActive ? 'Yoldaştan Çıkar' : 'Yoldaş Yap';
+                        btn.onclick = function() {
+                            this.blur();
+                            if (compActive) {
+                                state.companionSpecies = null; state.companionShiny = false;
+                                showToast('Yoldaş dinlenmeye çekildi.', 'bg-slate-700');
+                            } else {
+                                state.companionSpecies = speciesKey; state.companionShiny = !!state.dex[speciesKey].shiny;
+                                showToast('♥ ' + conf.name + ' artık yoldaşın!', 'bg-pink-600');
+                            }
+                            updateCompanionMesh(); saveGame(); renderKedideks();
+                        };
+                        card.appendChild(btn);
+                    })(sp, cfg, isComp);
+                }
+                grid.appendChild(card);
+            }
+            document.getElementById('dexProgressText').textContent = discovered + ' / ' + SPECIES_KEYS.length + ' Tür Keşfedildi · ' + shinyTotal + ' ✨ Parlak';
+            updateHUD();
+        }
+
+        // ============================================================
+        // HUD & TOAST & MINI RADAR
+        // ============================================================
+        function selectSalami(type) {
+            if (type !== 'klasik' && (state.inventory[type] || 0) <= 0) return;
+            state.selectedSalami = type;
+            if (heldSalamiMesh) heldSalamiMesh.material.map = salamiTextures[type];
+            var btns = document.querySelectorAll('.salami-slot');
+            for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('slot-active', btns[i].dataset.salami === type);
+        }
+
+        function updateHUD() {
+            document.getElementById('hpBar').style.width = clampVal((state.hp / state.maxHp) * 100, 0, 100) + '%';
+            document.getElementById('hpText').textContent = Math.round(state.hp) + ' / ' + state.maxHp;
+            document.getElementById('scoreText').textContent = state.score;
+            var comboEl = document.getElementById('comboText');
+            if (state.combo > 1 && state.comboTimer > 0) {
+                comboEl.classList.remove('hidden'); comboEl.textContent = 'x' + state.combo + ' Kombo!';
+            } else comboEl.classList.add('hidden');
+            var dexStr = Object.keys(state.dex).length + '/' + SPECIES_KEYS.length;
+            document.getElementById('dexHudText').textContent = dexStr;
+            document.getElementById('dexBadge').textContent = dexStr;
+            document.getElementById('countBaharatli').textContent = '×' + (state.inventory.baharatli || 0);
+            document.getElementById('countAltin').textContent = '×' + (state.inventory.altin || 0);
+        }
+
+        function showToast(text, bgClass) {
+            var c = document.getElementById('toastContainer');
+            var el = document.createElement('div');
+            el.className = 'px-4 py-1.5 rounded-full text-white text-xs font-bold shadow-lg transition-opacity duration-300 text-center border border-white/20 ' + (bgClass || 'bg-slate-900');
+            el.textContent = text; c.appendChild(el);
+            setTimeout(function() { el.style.opacity = '0'; setTimeout(function() { el.remove(); }, 320); }, 2800);
+        }
+
+        function triggerDamageFlash() {
+            var df = document.getElementById('damageFlash');
+            if (!df) return;
+            df.style.opacity = '1';
+            setTimeout(function() { df.style.opacity = '0'; }, 160);
+        }
+
+        var radarCtx = document.getElementById('radarCanvas').getContext('2d');
+        function drawRadar(elapsed) {
+            var w = 128, h = 128, cx = w / 2, cy = h / 2;
+            var scale = (w * 0.46) / WORLD_RADIUS;
+            radarCtx.clearRect(0, 0, w, h);
+            radarCtx.fillStyle = 'rgba(15, 23, 42, 0.80)';
+            radarCtx.beginPath(); radarCtx.arc(cx, cy, w / 2 - 1, 0, Math.PI * 2); radarCtx.fill();
+
+            radarCtx.fillStyle = 'rgba(16, 185, 129, 0.38)';
+            radarCtx.strokeStyle = '#34d399'; radarCtx.lineWidth = 1.5;
+            radarCtx.beginPath(); radarCtx.arc(cx, cy, HEAL_RADIUS * scale, 0, Math.PI * 2);
+            radarCtx.fill(); radarCtx.stroke();
+
+            for (var oi = 0; oi < solidColliders.length; oi++) {
+                var col = solidColliders[oi];
+                radarCtx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+                radarCtx.beginPath();
+                radarCtx.arc(cx + col.x * scale, cy + col.z * scale, 2, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+
+            for (var i = 0; i < cats.length; i++) {
+                var c = cats[i];
+                var px = cx + c.group.position.x * scale, py = cy + c.group.position.z * scale;
+                if (c.isShiny) {
+                    radarCtx.fillStyle = '#fde047';
+                    radarCtx.beginPath(); radarCtx.arc(px, py, 3.6 + Math.sin(elapsed * 9) * 1.4, 0, Math.PI * 2); radarCtx.fill();
+                } else {
+                    radarCtx.fillStyle = c.cfg.grumpy ? '#ef4444' : (RARITY_COLORS[c.cfg.rarity] || '#ffffff');
+                    radarCtx.beginPath(); radarCtx.arc(px, py, 2.5, 0, Math.PI * 2); radarCtx.fill();
+                }
+            }
+            if (companionObj) {
+                radarCtx.fillStyle = '#f472b6';
+                radarCtx.beginPath();
+                radarCtx.arc(cx + companionObj.group.position.x * scale, cy + companionObj.group.position.z * scale, 3.4, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+            radarCtx.save();
+            radarCtx.translate(cx + state.player.x * scale, cy + state.player.z * scale);
+            radarCtx.rotate(-yaw);
+            radarCtx.fillStyle = '#ffffff';
+            radarCtx.beginPath(); radarCtx.moveTo(0, -6); radarCtx.lineTo(-4.5, 4.5); radarCtx.lineTo(4.5, 4.5);
+            radarCtx.closePath(); radarCtx.fill();
+            radarCtx.restore();
+        }
+
+        // ============================================================
+        // OLAYLAR
+        // ============================================================
+        function bindEvents() {
+            var canvas = document.getElementById('game-canvas');
+
+            document.getElementById('startBtn').addEventListener('click', function() { this.blur(); startGame(); });
+            document.getElementById('restartBtn').addEventListener('click', function() {
+                this.blur();
+                gameOver = false;
+                state.hp = state.maxHp;
+                state.player.x = 0; state.player.z = 0; state.player.y = 0; state.player.vy = 0;
+                resetAllInputs();
+                sanitizePlayerPhysics();
+                updateHUD();
+                focusCanvas();
+                syncUI();
+            });
+            document.getElementById('kedideksBtn').addEventListener('click', function() { this.blur(); openWiki('dex'); });
+            document.getElementById('dexCloseBtn').addEventListener('click', function() { this.blur(); closeWiki(true); });
+            document.getElementById('dexBackBtn').addEventListener('click', function() { this.blur(); closeWiki(true); });
+            document.getElementById('tabDexBtn').addEventListener('click', function() { this.blur(); switchWikiTab('dex'); });
+            document.getElementById('tabSaveBtn').addEventListener('click', function() { this.blur(); switchWikiTab('save'); });
+            document.getElementById('muteBtn').addEventListener('click', function() {
+                this.blur();
+                sound.muted = !sound.muted;
+                this.textContent = sound.muted ? '🔇' : '🔊';
+                saveGame();
+                focusCanvas();
+            });
+
+            // HUD üzerinde hover iken kamera dönmesin
+            var hudEls = document.querySelectorAll('.hud-interactive');
+            for (var hi = 0; hi < hudEls.length; hi++) {
+                hudEls[hi].addEventListener('mouseenter', function() { isOverHUD = true; });
+                hudEls[hi].addEventListener('mouseleave', function() { isOverHUD = false; });
+            }
+
+            // Kayıt & Yedekleme
+            document.getElementById('exportCodeBtn').addEventListener('click', function() {
+                this.blur();
+                try {
+                    var code = encodeSaveCode(buildSavePayload());
+                    document.getElementById('exportCodeBox').value = code;
+                    var copied = copyTextSafe(code);
+                    showToast(copied ? '✅ Kayıt kodu oluşturuldu ve kopyalandı!' : '📋 Kayıt kodu kutuya yazıldı! Ctrl+C ile kopyalayabilirsin.', 'bg-sky-600');
+                } catch (err) {
+                    showToast('Kayıt kodu oluşturulamadı.', 'bg-rose-600');
+                }
+            });
+            document.getElementById('downloadJsonBtn').addEventListener('click', function() {
+                this.blur();
+                try {
+                    var blob = new Blob([JSON.stringify(buildSavePayload(), null, 2)], { type: 'application/json' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url; a.download = 'kedi_yakalama_kayit.json';
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+                    showToast('⬇️ kedi_yakalama_kayit.json indirildi!', 'bg-indigo-600');
+                } catch (_) { showToast('Dosya indirilemedi.', 'bg-amber-600'); }
+            });
+            document.getElementById('importCodeBtn').addEventListener('click', function() {
+                this.blur();
+                try {
+                    var data = decodeSaveCode(document.getElementById('importCodeBox').value);
+                    applySaveData(data); saveGame(); renderKedideks();
+                    showToast('✅ Kayıt başarıyla yüklendi!', 'bg-emerald-600');
+                } catch (_) { showToast('⚠️ Geçersiz kayıt kodu!', 'bg-rose-600'); }
+            });
+            document.getElementById('uploadJsonBtn').addEventListener('click', function() {
+                this.blur();
+                document.getElementById('importFileInput').click();
+            });
+            document.getElementById('importFileInput').addEventListener('change', function(e) {
+                var file = e.target.files && e.target.files[0];
+                if (!file) return;
+                var reader = new FileReader();
+                reader.onload = function() {
+                    try {
+                        applySaveData(decodeSaveCode(String(reader.result || '')));
+                        saveGame(); renderKedideks();
+                        showToast('✅ Dosyadan kayıt yüklendi!', 'bg-emerald-600');
+                    } catch (_) {
+                        showToast('⚠️ Geçersiz kayıt dosyası!', 'bg-rose-600');
+                    }
+                };
+                reader.readAsText(file);
+            });
+            document.getElementById('lockStatusBtn').addEventListener('click', function() {
+                this.blur();
+                focusCanvas();
+                safeRequestPointerLock();
+            });
+            document.getElementById('fullscreenBtn').addEventListener('click', function() {
+                this.blur();
+                try {
+                    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                        var fp = document.documentElement.requestFullscreen();
+                        if (fp && typeof fp.catch === 'function') fp.catch(function() {});
+                    } else if (document.fullscreenElement && document.exitFullscreen) {
+                        document.exitFullscreen();
+                    }
+                } catch (_) {}
+                focusCanvas();
+            });
+            document.getElementById('kedideksBtn').addEventListener('click', function() { this.blur(); openWiki('dex'); });
+            document.getElementById('dexCloseBtn').addEventListener('click', function() { this.blur(); closeWiki(true); });
+            document.getElementById('dexBackBtn').addEventListener('click', function() { this.blur(); closeWiki(true); });
+            document.getElementById('tabDexBtn').addEventListener('click', function() { this.blur(); switchWikiTab('dex'); });
+            document.getElementById('tabSaveBtn').addEventListener('click', function() { this.blur(); switchWikiTab('save'); });
+            document.getElementById('muteBtn').addEventListener('click', function() {
+                this.blur();
+                sound.muted = !sound.muted;
+                this.textContent = sound.muted ? '🔇' : '🔊';
+                saveGame();
+                focusCanvas();
+            });
+
+            var sensSlider = document.getElementById('mouseSensSlider');
+            var sensVal = document.getElementById('mouseSensVal');
+            if (sensSlider) {
+                sensSlider.addEventListener('input', function() {
+                    mouseSens = parseFloat(this.value) || 0.0022;
+                    if (sensVal) sensVal.textContent = (mouseSens * 1000).toFixed(1);
+                    saveGame();
+                });
+            }
+            document.getElementById('resetYesBtn').addEventListener('click', function() {
+                this.blur();
+                state.dex = {}; state.score = 0; state.highScore = 0; state.combo = 0; state.bestCombo = 0;
+                state.inventory = { baharatli: 12, altin: 5 };
+                state.companionSpecies = null; state.companionShiny = false;
+                safeStorage.removeItem(SAVE_KEY);
+                updateCompanionMesh(); updateHUD(); syncStorageUI(); renderKedideks();
+                document.getElementById('resetConfirmGroup').classList.add('hidden');
+                document.getElementById('resetSaveBtn').classList.remove('hidden');
+                showToast('🗑️ Tüm kayıt sıfırlandı.', 'bg-slate-700');
+            });
+
+            // PASİF & SESSİZ POINTER LOCK OLAYLARI
+            document.addEventListener('pointerlockchange', function() {
+                isPointerLocked = (document.pointerLockElement === canvas);
+                resetAllInputs();
+                syncUI();
+            });
+            document.addEventListener('pointerlockerror', function() {
+                // Google Sites / iframe engellerse sessizce yoksay
+                isPointerLocked = false;
+                syncUI();
+            });
+
+            window.addEventListener('blur', function() { resetAllInputs(); });
+            document.addEventListener('visibilitychange', function() { resetAllInputs(); });
+
+            // CAPTURE-PHASE KEYDOWN
+            window.addEventListener('keydown', function(e) {
+                var code = e.code;
+                var activeTag = document.activeElement ? document.activeElement.tagName : '';
+                var typingInBox = (activeTag === 'TEXTAREA' || activeTag === 'INPUT');
+
+                if (code === 'Tab' && !typingInBox) e.preventDefault();
+
+                if ((code === 'KeyK' || code === 'Tab') && !typingInBox) {
+                    e.preventDefault();
+                    if (e.repeat) return;
+                    if (gameStarted && !gameOver) {
+                        if (wikiOpen) closeWiki(false);
+                        else openWiki('dex');
+                    }
+                    return;
+                }
+                if (code === 'Escape' && wikiOpen) {
+                    e.preventDefault();
+                    if (!e.repeat) closeWiki(false);
+                    return;
+                }
+                if (!gameStarted || wikiOpen || gameOver || typingInBox) return;
+
+                if (code === 'Space' || code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') {
+                    e.preventDefault();
+                }
+
+                keys[code] = true;
+
+                if (code === 'KeyL' && !e.repeat) { safeRequestPointerLock(); return; }
+                if (code === 'KeyV' && !e.repeat) {
+                    sound.muted = !sound.muted;
+                    document.getElementById('muteBtn').textContent = sound.muted ? '🔇' : '🔊';
+                    saveGame();
+                    return;
+                }
+                if (code === 'KeyC' && !e.repeat) {
+                    crosshairEnabled = !crosshairEnabled;
+                    syncUI();
+                    return;
+                }
+                if (code === 'Digit1') selectSalami('klasik');
+                if (code === 'Digit2') selectSalami('baharatli');
+                if (code === 'Digit3') selectSalami('altin');
+                if (code === 'KeyF' && !e.repeat) throwSalami();
+                if (code === 'Space' && !e.repeat) {
+                    spaceJustPressed = true;
+                    jumpBuffered = true;
+                    jumpBufferTimer = 0.14;
+                }
+            }, { capture: true, passive: false });
+
+            window.addEventListener('keyup', function(e) { keys[e.code] = false; }, { capture: true, passive: false });
+
+            window.addEventListener('wheel', function(e) {
+                if (!gameStarted || wikiOpen || gameOver) return;
+                var order = ['klasik', 'baharatli', 'altin'];
+                var idx = (order.indexOf(state.selectedSalami) + (e.deltaY > 0 ? 1 : -1) + order.length) % order.length;
+                if (order[idx] === 'klasik' || (state.inventory[order[idx]] || 0) > 0) selectSalami(order[idx]);
+            }, { passive: true });
+
+            canvas.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+            canvas.addEventListener('mousedown', function(e) {
+                if (!gameStarted || wikiOpen || gameOver) return;
+                sound.unlock();
+                focusCanvas();
+                if (!isPointerLocked) safeRequestPointerLock();
+                if (e.button === 0) mouseDown = true;
+                if (e.button === 1 || e.button === 2) rightMouseDown = true;
+                isDragging = false; dragMoved = 0;
+                lastMouseX = e.clientX; lastMouseY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', function(e) {
+                if (!gameStarted || wikiOpen || gameOver) return;
+                if (isPointerLocked) {
+                    pendingMouseDX += clampVal(e.movementX || 0, -60, 60);
+                    pendingMouseDY += clampVal(e.movementY || 0, -60, 60);
+                } else if (mouseDown || rightMouseDown) {
+                    var mx = e.clientX - lastMouseX;
+                    var my = e.clientY - lastMouseY;
+                    dragMoved += Math.abs(mx) + Math.abs(my);
+                    if (dragMoved > 6 || rightMouseDown) {
+                        isDragging = true;
+                        pendingMouseDX += mx * 1.45;
+                        pendingMouseDY += my * 1.45;
+                    }
+                    lastMouseX = e.clientX; lastMouseY = e.clientY;
+                }
+            });
+
+            window.addEventListener('mouseup', function(e) {
+                if (!gameStarted || wikiOpen || gameOver) return;
+                if (e.button === 0 && mouseDown && !isDragging && e.target === canvas) {
+                    throwSalami();
+                }
+                if (e.button === 0) mouseDown = false;
+                if (e.button === 1 || e.button === 2) rightMouseDown = false;
+                isDragging = false; dragMoved = 0;
+            });
+        }
+
+        // ============================================================
+        // KEDİ MODELİ & DOĞURMA (SPAWN)
+        // ============================================================
+        function buildCatMesh(speciesKey, isShiny, isCompanion) {
+            var cfg = CAT_SPECIES[speciesKey];
+            var group = new THREE.Group();
+            var bodyMat = cfg.bodyMat();
+            if (isShiny) {
+                bodyMat.emissive = new THREE.Color(0xfacc15);
+                bodyMat.emissiveIntensity = 0.28;
+            }
+            var headMat = new THREE.MeshStandardMaterial({ color: cfg.headColor, roughness: 0.75 });
+            if (isShiny) { headMat.emissive = new THREE.Color(0xfacc15); headMat.emissiveIntensity = 0.22; }
+            var earInnerMat = new THREE.MeshStandardMaterial({ color: cfg.earInner, roughness: 0.85 });
+
+            // Gövde
+            var body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.50, 1.05), bodyMat);
+            body.position.set(0, 0.58, 0); body.castShadow = true; group.add(body);
+
+            // Baş
+            var head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.52), headMat);
+            head.position.set(0, 0.94, 0.56); head.castShadow = true; group.add(head);
+
+            // Kulaklar
+            var earGeo = cfg.lynxEars ? new THREE.ConeGeometry(0.11, 0.34, 4) : (cfg.bigEars ? new THREE.ConeGeometry(0.14, 0.32, 4) : new THREE.ConeGeometry(0.10, 0.22, 4));
+            var earL = new THREE.Mesh(earGeo, headMat);
+            var earR = new THREE.Mesh(earGeo, headMat);
+            earL.position.set(-0.19, 1.24, 0.54); earR.position.set(0.19, 1.24, 0.54);
+            if (cfg.foldedEars) { earL.rotation.x = 0.75; earR.rotation.x = 0.75; earL.position.y = 1.18; earR.position.y = 1.18; }
+            group.add(earL, earR);
+
+            var innerL = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4), earInnerMat);
+            var innerR = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4), earInnerMat);
+            innerL.position.set(-0.19, 1.22, 0.57); innerR.position.set(0.19, 1.22, 0.57);
+            group.add(innerL, innerR);
+
+            // Gözler
+            var eyeColorL = cfg.oddEyes ? 0x38bdf8 : (cfg.glowEyes || 0x111827);
+            var eyeColorR = cfg.oddEyes ? 0xf59e0b : (cfg.glowEyes || 0x111827);
+            var eyeMatL = new THREE.MeshBasicMaterial({ color: eyeColorL });
+            var eyeMatR = new THREE.MeshBasicMaterial({ color: eyeColorR });
+            var eyeGeo = new THREE.BoxGeometry(0.09, 0.09, 0.04);
+            var eyeL = new THREE.Mesh(eyeGeo, eyeMatL); eyeL.position.set(-0.14, 0.98, 0.82);
+            var eyeR = new THREE.Mesh(eyeGeo, eyeMatR); eyeR.position.set(0.14, 0.98, 0.82);
+            group.add(eyeL, eyeR);
+
+            // Burun
+            var nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+            nose.position.set(0, 0.88, 0.83); group.add(nose);
+
+            // Bacaklar
+            var legGeo = new THREE.BoxGeometry(0.16, 0.38, 0.16);
+            var legMat = cfg.siamese ? new THREE.MeshStandardMaterial({ color: 0x4a2f1d }) : bodyMat;
+            var legPos = [[-0.20, 0.19, 0.36], [0.20, 0.19, 0.36], [-0.20, 0.19, -0.36], [0.20, 0.19, -0.36]];
+            var legs = [];
+            for (var li = 0; li < 4; li++) {
+                var leg = new THREE.Mesh(legGeo, legMat);
+                leg.position.set(legPos[li][0], legPos[li][1], legPos[li][2]);
+                leg.castShadow = true; group.add(leg); legs.push(leg);
+            }
+
+            // Kuyruk
+            var tailPivot = new THREE.Group();
+            tailPivot.position.set(0, 0.72, -0.52);
+            var tailLen = cfg.shortTail ? 0.32 : (cfg.fluffy ? 0.72 : 0.62);
+            var tail = new THREE.Mesh(new THREE.BoxGeometry(cfg.fluffy ? 0.18 : 0.11, tailLen, cfg.fluffy ? 0.18 : 0.11), legMat);
+            tail.position.set(0, tailLen / 2, -0.08);
+            tail.rotation.x = -0.38;
+            tailPivot.add(tail); group.add(tailPivot);
+
+            // Sultan Tacı
+            if (cfg.crown) {
+                var crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.16, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.7 }));
+                crown.position.set(0, 1.26, 0.56); group.add(crown);
+            }
+
+            // Kozmik Halo
+            var haloGroup = null;
+            if (cfg.cosmicHalo) {
+                haloGroup = new THREE.Group();
+                haloGroup.position.set(0, 1.48, 0.45);
+                var halo = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                halo.rotation.x = Math.PI / 2;
+                haloGroup.add(halo); group.add(haloGroup);
+            }
+
+            // Shiny Altın Halka
+            var auraRing = null;
+            if (isShiny) {
+                auraRing = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.86, 28), new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide }));
+                auraRing.rotation.x = -Math.PI / 2;
+                auraRing.position.y = 0.05;
+                group.add(auraRing);
+            }
+
+            // İsim Etiketi (Billboard Sprite)
+            var npTex = createNameplateTexture(cfg, isShiny, isCompanion);
+            var npMat = new THREE.SpriteMaterial({ map: npTex, transparent: true, depthTest: false });
+            var np = new THREE.Sprite(npMat);
+            np.position.set(0, 1.92, 0);
+            np.scale.set(2.35, 0.62, 1);
+            group.add(np);
+
+            group.scale.setScalar(cfg.scale);
+            return {
+                group: group, species: speciesKey, cfg: cfg, isShiny: !!isShiny,
+                isCompanion: !!isCompanion, legs: legs, tailPivot: tailPivot,
+                haloGroup: haloGroup, auraRing: auraRing, hitRadius: 0.78 * cfg.scale,
+                wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 1 + Math.random() * 2,
+                animPhase: Math.random() * 6, dashTimer: 0, attackCd: 0, catching: null
+            };
+        }
+
+        function spawnCat() {
+            var sp = SPECIES_KEYS[Math.floor(Math.random() * SPECIES_KEYS.length)];
+            var activeShinyCount = 0;
+            for (var i = 0; i < cats.length; i++) if (cats[i].isShiny) activeShinyCount++;
+            var isShiny = (activeShinyCount < MAX_ACTIVE_WILD_SHINY && Math.random() < SHINY_RATE);
+
+            var cat = buildCatMesh(sp, isShiny, false);
+            var angle = Math.random() * Math.PI * 2;
+            var dist = CAT_FORBIDDEN_RADIUS + 4 + Math.random() * (WORLD_RADIUS - CAT_FORBIDDEN_RADIUS - 8);
+            var pos = resolveHorizontal(Math.cos(angle) * dist, Math.sin(angle) * dist, 0.7, 0);
+            cat.group.position.set(pos.x, 0, pos.z);
+            scene.add(cat.group);
+            cats.push(cat);
+            if (isShiny && gameStarted) {
+                sound.playShinySpawn();
+                showToast('✨ NADİR! Etrafta PARLAK ' + cat.cfg.name + ' belirdi!', 'bg-amber-500');
+            }
+        }
+
+        // ============================================================
+        // ANA OYUN DÖNGÜSÜ (ANIMATE)
+        // ============================================================
+        function animate(now) {
+            requestAnimationFrame(animate);
+            var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+            lastTime = now;
+            elapsedTime += dt;
+
+            // Kristal dönüşü
+            var healCrystal = scene.getObjectByName('healCrystal');
+            if (healCrystal) {
+                healCrystal.rotation.y += dt * 1.6;
+                healCrystal.position.y = 1.55 + Math.sin(elapsedTime * 2.5) * 0.14;
+            }
+            if (safeShieldMat) {
+                shieldPulse = Math.max(0, shieldPulse - dt * 1.8);
+                safeShieldMat.opacity = 0.10 + shieldPulse * 0.25 + Math.sin(elapsedTime * 2.2) * 0.03;
+            }
+
+            if (gameStarted && !wikiOpen && !gameOver) {
+                if (throwCooldown > 0) throwCooldown = Math.max(0, throwCooldown - dt);
+                if (state.comboTimer > 0) {
+                    state.comboTimer -= dt;
+                    if (state.comboTimer <= 0) state.combo = 0;
+                }
+
+                // Fare & Q/E dönüşü
+                if (pendingMouseDX !== 0 || pendingMouseDY !== 0) {
+                    yaw -= pendingMouseDX * mouseSens;
+                    pitch = clampVal(pitch - pendingMouseDY * mouseSens, -MAX_PITCH, MAX_PITCH);
+                    pendingMouseDX = 0;
+                    pendingMouseDY = 0;
+                }
+                if (keys['KeyQ']) yaw += TURN_SPEED * dt;
+                if (keys['KeyE']) yaw -= TURN_SPEED * dt;
+                applyCameraAngles();
+
+                // Hareket (WASD / Oklar)
+                var moveF = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+                var moveR = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+                var moving = (moveF !== 0 || moveR !== 0);
+                var spd = (keys['ShiftLeft'] || keys['ShiftRight'] ? 10.5 : 6.6);
+
+                if (moving) {
+                    var forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
+                    var rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+                    var vx = forwardX * moveF + rightX * moveR;
+                    var vz = forwardZ * moveF + rightZ * moveR;
+                    var len = Math.hypot(vx, vz) || 1;
+                    vx = (vx / len) * spd * dt;
+                    vz = (vz / len) * spd * dt;
+                    var resolved = resolveHorizontal(state.player.x + vx, state.player.z + vz, PLAYER_RADIUS, state.player.y);
+                    state.player.x = resolved.x;
+                    state.player.z = resolved.z;
+                    if (state.player.grounded) state.headBobPhase += dt * (spd > 8 ? 14 : 9.5);
+                }
+
+                // Zıplama (Coyote Time + Jump Buffer)
+                if (state.player.grounded) coyoteTimer = 0.12;
+                else coyoteTimer = Math.max(0, coyoteTimer - dt);
+                if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+                if ((spaceJustPressed || jumpBufferTimer > 0) && coyoteTimer > 0) {
+                    state.player.vy = JUMP_VEL;
+                    state.player.grounded = false;
+                    coyoteTimer = 0;
+                    jumpBufferTimer = 0;
+                    spaceJustPressed = false;
+                    sound.playJump();
+                }
+                spaceJustPressed = false;
+
+                // Yerçekimi & Platform Üstü
+                state.player.vy -= GRAVITY * dt;
+                state.player.y += state.player.vy * dt;
+                var supportY = getSupportHeight(state.player.x, state.player.z, state.player.y, PLAYER_RADIUS);
+                if (state.player.y <= supportY) {
+                    state.player.y = supportY;
+                    state.player.vy = 0;
+                    state.player.grounded = true;
+                } else {
+                    state.player.grounded = false;
+                }
+
+                // Kamera konumu & kafa sallanması
+                var bob = (moving && state.player.grounded) ? Math.sin(state.headBobPhase) * 0.055 : 0;
+                yawObject.position.set(state.player.x, state.player.y + EYE_HEIGHT + bob, state.player.z);
+
+                // Güvenli Bölge (Can Doldurma)
+                var distCenter = Math.hypot(state.player.x, state.player.z);
+                var nowSafe = (distCenter <= HEAL_RADIUS);
+                if (nowSafe !== state.inSafeZone) {
+                    state.inSafeZone = nowSafe;
+                    syncUI();
+                }
+                if (state.inSafeZone && state.hp < state.maxHp) {
+                    state.hp = Math.min(state.maxHp, state.hp + 18 * dt);
+                    sound.playHeal();
+                    updateHUD();
+                }
+
+                // Salam yerden toplama
+                for (var pk = 0; pk < pickups.length; pk++) {
+                    var p = pickups[pk];
+                    if (!p.active) {
+                        p.respawnTimer -= dt;
+                        if (p.respawnTimer <= 0) { p.active = true; p.mesh.visible = true; }
+                        continue;
+                    }
+                    p.mesh.rotation.z += dt * 2.2;
+                    p.mesh.position.y = p.baseY + Math.sin(elapsedTime * 3 + pk) * 0.12;
+                    if (Math.hypot(state.player.x - p.mesh.position.x, state.player.z - p.mesh.position.z) < 1.35 && Math.abs(state.player.y - p.baseY) < 1.8) {
+                        p.active = false; p.mesh.visible = false; p.respawnTimer = 24;
+                        var gain = p.type === 'altin' ? 1 : 3;
+                        state.inventory[p.type] = (state.inventory[p.type] || 0) + gain;
+                        sound.playPickup();
+                        showToast('🥩 +' + gain + ' ' + (p.type === 'altin' ? 'Altın' : 'Baharatlı') + ' Salam buldun!', 'bg-amber-600');
+                        updateHUD(); saveGame();
+                    }
+                }
+
+                // Uçan salam mermileri
+                for (var pi = projectiles.length - 1; pi >= 0; pi--) {
+                    var proj = projectiles[pi];
+                    proj.life -= dt;
+                    proj.prevPos.copy(proj.mesh.position);
+                    proj.vel.y -= SALAMI_GRAVITY * dt;
+                    proj.mesh.position.addScaledVector(proj.vel, dt);
+                    proj.mesh.rotation.y += dt * 14;
+                    proj.mesh.rotation.x += dt * 6;
+                    if (proj.shadow) {
+                        proj.shadow.position.set(proj.mesh.position.x, 0.04, proj.mesh.position.z);
+                        var shScale = clampVal(1 - proj.mesh.position.y * 0.06, 0.35, 1.0);
+                        proj.shadow.scale.setScalar(shScale);
+                    }
+
+                    var hit = false;
+                    for (var ci = 0; ci < cats.length; ci++) {
+                        var cat = cats[ci];
+                        if (cat.catching) continue;
+                        var center = cat.group.position.clone().add(new THREE.Vector3(0, 0.72 * cat.cfg.scale, 0));
+                        if (segmentSphereHit(proj.prevPos, proj.mesh.position, center, cat.hitRadius + 0.45)) {
+                            startCatchSequence(cat, proj.type);
+                            spawnBurst(proj.mesh.position, 0xfb7185, 8, 3.5, 0.4);
+                            hit = true;
+                            break;
+                        }
+                    }
+
+                    if (hit || proj.mesh.position.y <= 0.08 || proj.life <= 0) {
+                        if (!hit && proj.mesh.position.y <= 0.08) spawnBurst(proj.mesh.position, 0xfda4af, 5, 2.5, 0.35);
+                        scene.remove(proj.mesh);
+                        if (proj.shadow) scene.remove(proj.shadow);
+                        projectiles.splice(pi, 1);
+                    }
+                }
+
+                // Kediler AI & Yakalama animasyonu
+                for (var ki = cats.length - 1; ki >= 0; ki--) {
+                    var kc = cats[ki];
+                    if (kc.haloGroup) kc.haloGroup.rotation.y += dt * 2.5;
+                    if (kc.auraRing) kc.auraRing.rotation.z += dt * 1.8;
+
+                    if (kc.catching) {
+                        if (state.inSafeZone) { cancelCatch(kc, '🛡️ Güvenli Bölgeye girdiğin için yakalama iptal oldu!'); continue; }
+                        kc.catching.timer -= dt;
+                        kc.catching.sphere.rotation.y += dt * 5;
+                        kc.catching.sphere.rotation.z = Math.sin(elapsedTime * 22) * 0.28;
+                        if (kc.catching.timer <= 0) {
+                            kc.catching.shakesLeft--;
+                            if (kc.catching.shakesLeft <= 0) {
+                                if (Math.random() <= kc.catching.chance) completeCatch(kc, ki);
+                                else cancelCatch(kc, '😿 ' + kc.cfg.name + ' kurtuldu!');
+                            } else {
+                                kc.catching.timer = 0.55;
+                                sound.playTick();
+                            }
+                        }
+                        continue;
+                    }
+
+                    var dxP = state.player.x - kc.group.position.x;
+                    var dzP = state.player.z - kc.group.position.z;
+                    var distP = Math.hypot(dxP, dzP);
+                    if (kc.attackCd > 0) kc.attackCd -= dt;
+                    if (kc.dashTimer > 0) kc.dashTimer -= dt;
+
+                    var moveSpeed = kc.cfg.speed * (kc.dashTimer > 0 ? 1.55 : 0.72);
+                    var dirX = 0, dirZ = 0;
+
+                    if (kc.cfg.grumpy && !state.inSafeZone && distP < 12) {
+                        dirX = dxP / (distP || 1); dirZ = dzP / (distP || 1);
+                        moveSpeed = kc.cfg.speed * 1.05;
+                        if (distP < 1.35 && kc.attackCd <= 0) {
+                            kc.attackCd = 1.1;
+                            state.hp = Math.max(0, state.hp - 12);
+                            sound.playHurt();
+                            triggerDamageFlash();
+                            updateHUD();
+                            if (state.hp <= 0) {
+                                gameOver = true;
+                                safeExitPointerLock();
+                                document.getElementById('gameOverStats').textContent = 'Skor: ' + state.score + ' · Kedideks: ' + Object.keys(state.dex).length + '/17';
+                                syncUI();
+                            }
+                        }
+                    } else if (kc.cfg.skittish && distP < 10) {
+                        dirX = -dxP / (distP || 1); dirZ = -dzP / (distP || 1);
+                        moveSpeed = kc.cfg.speed * 1.2;
+                    } else {
+                        kc.wanderTimer -= dt;
+                        if (kc.wanderTimer <= 0) {
+                            kc.wanderTimer = 1.8 + Math.random() * 2.5;
+                            kc.wanderAngle += (Math.random() - 0.5) * 2.2;
+                        }
+                        dirX = Math.sin(kc.wanderAngle);
+                        dirZ = Math.cos(kc.wanderAngle);
+                    }
+
+                    var nx = kc.group.position.x + dirX * moveSpeed * dt;
+                    var nz = kc.group.position.z + dirZ * moveSpeed * dt;
+
+                    // Vahşi kediler Can Alanına GİREMEZ
+                    var dCenter = Math.hypot(nx, nz);
+                    if (dCenter < CAT_FORBIDDEN_RADIUS) {
+                        shieldPulse = 0.8;
+                        var pushAngle = Math.atan2(nz, nx);
+                        nx = Math.cos(pushAngle) * CAT_FORBIDDEN_RADIUS;
+                        nz = Math.sin(pushAngle) * CAT_FORBIDDEN_RADIUS;
+                        kc.wanderAngle = pushAngle + (Math.random() < 0.5 ? 1.2 : -1.2);
+                    }
+
+                    var res = resolveHorizontal(nx, nz, 0.55 * kc.cfg.scale, 0);
+                    kc.group.position.x = res.x;
+                    kc.group.position.z = res.z;
+                    kc.group.position.y = kc.cfg.hoppy ? Math.abs(Math.sin(elapsedTime * 7 + kc.animPhase)) * 0.28 : 0;
+                    if (Math.hypot(dirX, dirZ) > 0.01) kc.group.rotation.y = Math.atan2(dirX, dirZ);
+
+                    kc.animPhase += dt * moveSpeed * 2.2;
+                    var swing = Math.sin(kc.animPhase) * 0.45;
+                    if (kc.legs.length === 4) {
+                        kc.legs[0].rotation.x = swing; kc.legs[1].rotation.x = -swing;
+                        kc.legs[2].rotation.x = -swing; kc.legs[3].rotation.x = swing;
+                    }
+                    if (kc.tailPivot) kc.tailPivot.rotation.z = Math.sin(elapsedTime * 4.5 + ki) * 0.25;
+                }
+
+                // Yoldaş Kedi (Can Alanına GİREBİLİR)
+                if (companionObj) {
+                    var targetX = state.player.x + Math.cos(yaw) * 1.5;
+                    var targetZ = state.player.z + Math.sin(yaw) * 1.5;
+                    var cdx = targetX - companionObj.group.position.x;
+                    var cdz = targetZ - companionObj.group.position.z;
+                    var cdist = Math.hypot(cdx, cdz);
+                    if (cdist > 1.2) {
+                        companionObj.group.position.x += (cdx / cdist) * Math.min(cdist, 7.5 * dt);
+                        companionObj.group.position.z += (cdz / cdist) * Math.min(cdist, 7.5 * dt);
+                        companionObj.group.rotation.y = Math.atan2(cdx, cdz);
+                        companionObj.animPhase += dt * 11;
+                        var cs = Math.sin(companionObj.animPhase) * 0.42;
+                        if (companionObj.legs.length === 4) {
+                            companionObj.legs[0].rotation.x = cs; companionObj.legs[1].rotation.x = -cs;
+                            companionObj.legs[2].rotation.x = -cs; companionObj.legs[3].rotation.x = cs;
+                        }
+                    }
+                    companionObj.group.position.y = state.player.y;
+                    if (companionObj.haloGroup) companionObj.haloGroup.rotation.y += dt * 2.5;
+                    if (companionObj.tailPivot) companionObj.tailPivot.rotation.z = Math.sin(elapsedTime * 5) * 0.3;
+                }
+
+                // Otomatik kayıt
+                autoSaveTimer += dt;
+                if (autoSaveTimer >= 12) { autoSaveTimer = 0; saveGame(); }
+
+                drawRadar(elapsedTime);
+            }
+
+            // Parçacıklar
+            for (var qi = particles.length - 1; qi >= 0; qi--) {
+                var pt = particles[qi];
+                pt.life -= dt;
+                if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(qi, 1); continue; }
+                pt.vel.y -= 10 * dt;
+                pt.mesh.position.addScaledVector(pt.vel, dt);
+                pt.mesh.scale.setScalar(Math.max(0.05, pt.life / pt.maxLife));
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // ============================================================
+        // BAŞLAT
+        // ============================================================
+        try {
+            initScene();
+            bindEvents();
+            loadGameOnStartup();
+            while (cats.length < ACTIVE_WILD_CAT_TARGET) spawnCat();
+            updateHUD();
+            syncStorageUI();
+            syncUI();
+            lastTime = performance.now();
+            requestAnimationFrame(animate);
+        } catch (err) {
+            showFatalError('Başlatma hatası: ' + err.message);
+        }
+    })();
+    </script>
+</body>
+</html>
