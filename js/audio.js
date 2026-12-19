@@ -80,7 +80,7 @@ export class SoundEngine {
         if (baseAudio && baseAudio.readyState >= 2) {
             try {
                 const clone = baseAudio.cloneNode();
-                clone.volume = Math.max(0.05, Math.min(0.85, 0.45 * volumeScale));
+                clone.volume = Math.max(0.05, Math.min(0.35, 0.15 * volumeScale));
                 // Her kedi biraz farklı tonda miyavlasın
                 clone.playbackRate = variant === 'grumpy' ? 0.85 + Math.random() * 0.12
                     : (variant === 'shiny' ? 1.15 + Math.random() * 0.15 : 0.92 + Math.random() * 0.18);
