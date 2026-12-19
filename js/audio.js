@@ -62,4 +62,42 @@ export class SoundEngine {
     playShinySpawn() {
         [880, 1175, 1568].forEach((f, i) => setTimeout(() => this.playTone(f, 0.35, 'sine', 0.08), i * 95));
     }
+ playMeow(variant = 'normal', volumeScale = 1) {
+        if (this.muted || !this.ctx) return;
+        try {
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+
+            let startFreq = 660, peakFreq = 920, endFreq = 520, dur = 0.34, vol = 0.065;
+            if (variant === 'grumpy') {
+                startFreq = 360; peakFreq = 440; endFreq = 240; dur = 0.38; vol = 0.075;
+            } else if (variant === 'shiny') {
+                startFreq = 840; peakFreq = 1280; endFreq = 780; dur = 0.42; vol = 0.07;
+            }
+
+            vol = Math.max(0.01, Math.min(0.14, vol * volumeScale));
+
+            osc.type = variant === 'grumpy' ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(startFreq, t);
+            osc.frequency.exponentialRampToValueAtTime(peakFreq, t + dur * 0.35);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(variant === 'grumpy' ? 750 : 1450, t);
+            filter.Q.setValueAtTime(2.2, t);
+
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(vol, t + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(t);
+            osc.stop(t + dur + 0.03);
+        } catch (_) {}
+    }
 }
