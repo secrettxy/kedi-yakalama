@@ -343,31 +343,34 @@ function addCylinderColliderProp(x, z, r, h, color, isTree) {
 
 function resolveHorizontal(nx, nz, radius, footY) {
     let x = nx, z = nz;
-    for (const col of solidColliders) {
-        if (footY >= col.topY - 0.12) continue;
-        if (col.type === 'cyl') {
-            const dx = x - col.x, dz = z - col.z;
-            const dist = Math.hypot(dx, dz), minD = col.r + radius;
-            if (dist < minD) {
-                const push = minD - dist;
-                x += (dist > 0.0001 ? dx / dist : 1) * push;
-                z += (dist > 0.0001 ? dz / dist : 0) * push;
-            }
-        } else {
-            const minX = col.x - col.halfW, maxX = col.x + col.halfW;
-            const minZ = col.z - col.halfD, maxZ = col.z + col.halfD;
-            const cx = clampVal(x, minX, maxX), cz = clampVal(z, minZ, maxZ);
-            const dx = x - cx, dz = z - cz, distSq = dx * dx + dz * dz;
-            if (distSq < radius * radius) {
-                const dist = Math.sqrt(distSq);
-                if (dist > 0.0001) {
-                    const push = radius - dist;
-                    x += (dx / dist) * push; z += (dz / dist) * push;
-                } else {
-                    const ox = Math.min(Math.abs(x - minX), Math.abs(maxX - x));
-                    const oz = Math.min(Math.abs(z - minZ), Math.abs(maxZ - z));
-                    if (ox < oz) x = x < col.x ? minX - radius : maxX + radius;
-                    else z = z < col.z ? minZ - radius : maxZ + radius;
+    // Köşe ve bitişik engellerde sıkışmayı önlemek için 3 tur çöz
+    for (let iter = 0; iter < 3; iter++) {
+        for (const col of solidColliders) {
+            if (footY >= col.topY - 0.12) continue;
+            if (col.type === 'cyl') {
+                const dx = x - col.x, dz = z - col.z;
+                const dist = Math.hypot(dx, dz), minD = col.r + radius;
+                if (dist < minD) {
+                    const push = minD - dist;
+                    x += (dist > 0.0001 ? dx / dist : 1) * push;
+                    z += (dist > 0.0001 ? dz / dist : 0) * push;
+                }
+            } else {
+                const minX = col.x - col.halfW, maxX = col.x + col.halfW;
+                const minZ = col.z - col.halfD, maxZ = col.z + col.halfD;
+                const cx = clampVal(x, minX, maxX), cz = clampVal(z, minZ, maxZ);
+                const dx = x - cx, dz = z - cz, distSq = dx * dx + dz * dz;
+                if (distSq < radius * radius) {
+                    const dist = Math.sqrt(distSq);
+                    if (dist > 0.0001) {
+                        const push = radius - dist;
+                        x += (dx / dist) * push; z += (dz / dist) * push;
+                    } else {
+                        const ox = Math.min(Math.abs(x - minX), Math.abs(maxX - x));
+                        const oz = Math.min(Math.abs(z - minZ), Math.abs(maxZ - z));
+                        if (ox < oz) x = x < col.x ? minX - radius : maxX + radius;
+                        else z = z < col.z ? minZ - radius : maxZ + radius;
+                    }
                 }
             }
         }
@@ -376,6 +379,19 @@ function resolveHorizontal(nx, nz, radius, footY) {
     if (ad > WORLD_RADIUS - radius) { x = (x / ad) * (WORLD_RADIUS - radius); z = (z / ad) * (WORLD_RADIUS - radius); }
     return { x, z };
 }
+
+function getSupportHeight(x, z, footY, radius) {
+// ... existing code ...
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8d5b34, roughness: 0.9 });
+    const postCount = Math.max(48, Math.round(WORLD_RADIUS * 1.6));
+    for (let i = 0; i < postCount; i++) {
+        const a = (i / postCount) * Math.PI * 2;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.9, 0.42), fenceMat);
+        post.position.set(Math.cos(a) * WORLD_RADIUS, 0.95, Math.sin(a) * WORLD_RADIUS);
+        post.rotation.y = -a; post.castShadow = true; scene.add(post);
+    }
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(WORLD_RADIUS, 0.14, 6, postCount), fenceMat);
+    rail.rotation.x = Math.PI / 2; rail.position.y = 1.35; scene.add(rail);
 
 function getSupportHeight(x, z, footY, radius) {
     let bestY = 0;
