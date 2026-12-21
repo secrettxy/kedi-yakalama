@@ -380,18 +380,6 @@ function resolveHorizontal(nx, nz, radius, footY) {
     return { x, z };
 }
 
-function getSupportHeight(x, z, footY, radius) {
-// ... existing code ...
-    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8d5b34, roughness: 0.9 });
-    const postCount = Math.max(48, Math.round(WORLD_RADIUS * 1.6));
-    for (let i = 0; i < postCount; i++) {
-        const a = (i / postCount) * Math.PI * 2;
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.9, 0.42), fenceMat);
-        post.position.set(Math.cos(a) * WORLD_RADIUS, 0.95, Math.sin(a) * WORLD_RADIUS);
-        post.rotation.y = -a; post.castShadow = true; scene.add(post);
-    }
-    const rail = new THREE.Mesh(new THREE.TorusGeometry(WORLD_RADIUS, 0.14, 6, postCount), fenceMat);
-    rail.rotation.x = Math.PI / 2; rail.position.y = 1.35; scene.add(rail);
 
 function getSupportHeight(x, z, footY, radius) {
     let bestY = 0;
@@ -455,14 +443,15 @@ function initScene() {
     );
     groundMesh.rotation.x = -Math.PI / 2; groundMesh.receiveShadow = true; scene.add(groundMesh);
 
-    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8d5b34, roughness: 0.9 });
-    for (let i = 0; i < 48; i++) {
-        const a = (i / 48) * Math.PI * 2;
+      const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8d5b34, roughness: 0.9 });
+    const postCount = Math.max(48, Math.round(WORLD_RADIUS * 1.6));
+    for (let i = 0; i < postCount; i++) {
+        const a = (i / postCount) * Math.PI * 2;
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.9, 0.42), fenceMat);
         post.position.set(Math.cos(a) * WORLD_RADIUS, 0.95, Math.sin(a) * WORLD_RADIUS);
         post.rotation.y = -a; post.castShadow = true; scene.add(post);
     }
-    const rail = new THREE.Mesh(new THREE.TorusGeometry(WORLD_RADIUS, 0.14, 6, 64), fenceMat);
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(WORLD_RADIUS, 0.14, 6, postCount), fenceMat);
     rail.rotation.x = Math.PI / 2; rail.position.y = 1.35; scene.add(rail);
 
     const base = new THREE.Mesh(new THREE.CylinderGeometry(HEAL_RADIUS, HEAL_RADIUS + 0.35, 0.18, 40), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 }));
