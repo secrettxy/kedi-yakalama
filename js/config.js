@@ -1,5 +1,5 @@
 export const SAVE_KEY = 'kedi_yakalama_save_v6';
-export const WORLD_RADIUS = 46;
+export const WORLD_RADIUS = 75;
 export const HEAL_RADIUS = 5.2;
 export const CAT_FORBIDDEN_RADIUS = 6.5;
 export const PLAYER_RADIUS = 0.55;
