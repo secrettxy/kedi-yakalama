@@ -1099,12 +1099,23 @@ function animate(now) {
                 dirX = Math.sin(kc.wanderAngle); dirZ = Math.cos(kc.wanderAngle);
             }
 
-            let nx = kc.group.position.x + dirX * moveSpeed * dt, nz = kc.group.position.z + dirZ * moveSpeed * dt;
+             let nx = kc.group.position.x + dirX * moveSpeed * dt, nz = kc.group.position.z + dirZ * moveSpeed * dt;
             if (Math.hypot(nx, nz) < CAT_FORBIDDEN_RADIUS) {
                 shieldPulse = 0.8;
                 const pa = Math.atan2(nz, nx);
                 nx = Math.cos(pa) * CAT_FORBIDDEN_RADIUS; nz = Math.sin(pa) * CAT_FORBIDDEN_RADIUS;
-                kc.wanderAngle = pa + (Math.random() < 0.5 ? 1.2 : -1.2);
+                kc.wanderAngle = Math.atan2(nx, nz) + (Math.random() < 0.5 ? 0.9 : -0.9);
+            }
+            const distFromCenter = Math.hypot(nx, nz);
+            if (distFromCenter > WORLD_RADIUS - 5) {
+                // Çite çok yaklaşınca merkeze doğru dön
+                const toCenterAngle = Math.atan2(-nx, -nz);
+                kc.wanderAngle = toCenterAngle + (Math.random() - 0.5) * 0.8;
+                kc.wanderTimer = 1.8 + Math.random() * 1.5;
+            } else if (!kc.cfg.grumpy && !kc.cfg.skittish && distFromCenter > WORLD_RADIUS * 0.72) {
+                // Haritanın dış halkasında dolaşırken merkeze doğru yumuşakça yönel
+                const toCenterAngle = Math.atan2(-nx, -nz);
+                kc.wanderAngle += Math.sin(toCenterAngle - kc.wanderAngle) * dt * 1.4;
             }
             const res = resolveHorizontal(nx, nz, 0.55 * kc.cfg.scale, 0);
             kc.group.position.x = res.x; kc.group.position.z = res.z;
