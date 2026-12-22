@@ -9,6 +9,10 @@ import { SoundEngine } from './audio.js';
 import { createGrassTexture, createSalamiTexture } from './textures.js';
 import { CAT_SPECIES, SPECIES_KEYS, buildCatMesh } from './cats.js';
 import { getElement } from './elements.js';
+import {
+    CLASSIC_STOCK_LIMIT, getCatchChance, rollSalamiRewards, refillClassicStock,
+    restoreClassicStock, consumeSalami, classicRefillSeconds
+} from './economy.js';
 
 const THREE = window.THREE;
 const sound = new SoundEngine();
@@ -83,7 +87,7 @@ function buildSavePayload() {
         }
     });
     return {
-        v: 6,
+        v: 7,
         caughtCats,
         score: state.score,
         highScore: Math.max(state.highScore, state.score),
@@ -91,6 +95,8 @@ function buildSavePayload() {
         companionSpeciesId: state.companionSpecies || null,
         companionShiny: !!state.companionShiny,
         salamiStock: {
+            classic: state.inventory.klasik,
+            classicRefillAt: state.classicRefillAt,
             spicy: Math.max(0, Number(state.inventory.baharatli) || 0),
             golden: Math.max(0, Number(state.inventory.altin) || 0)
         },
@@ -129,6 +135,7 @@ function applySaveData(data) {
         state.inventory.baharatli = Math.max(0, Number(data.salamiStock.spicy) || 0);
         state.inventory.altin = Math.max(0, Number(data.salamiStock.golden) || 0);
     }
+    restoreClassicStock(state, data.salamiStock && typeof data.salamiStock === 'object' ? data.salamiStock : {});
     const comp = data.companionSpeciesId || data.companionSpecies || null;
     if (comp && CAT_SPECIES[comp] && state.dex[comp]) {
         state.companionSpecies = comp;
@@ -495,11 +502,11 @@ function initScene() {
     // Toplanabilir salamlar
     [
         { x: 17, z: 8, y: 2.5, type: 'baharatli' },
-        { x: 21, z: 8, y: 3.4, type: 'altin' },
+        { x: 21, z: 8, y: 3.4, type: 'baharatli' },
         { x: -17, z: 12, y: 2.7, type: 'baharatli' },
         { x: 0, z: -16, y: 1.9, type: 'baharatli' },
         { x: -24, z: -8, y: 0.7, type: 'baharatli' },
-        { x: 25, z: -12, y: 0.7, type: 'altin' }
+        { x: 25, z: -12, y: 0.7, type: 'baharatli' }
     ].forEach((s) => {
         const m = new THREE.Mesh(
             new THREE.CylinderGeometry(0.38, 0.38, 0.12, 16),
@@ -542,15 +549,17 @@ function throwSalami() {
         return;
     }
     const type = state.selectedSalami;
-    if (type !== 'klasik') {
-        if ((state.inventory[type] || 0) <= 0) {
+    if (!consumeSalami(state, type)) {
+        if (type === 'klasik') {
+            showToast(`🥩 Klasik salam bitti! +1 salam için ${classicRefillSeconds(state)} sn.`, 'bg-slate-700');
+        } else {
             selectSalami('klasik');
             showToast('Stok bitti, Klasik Salam seçildi.', 'bg-slate-700');
-            return;
         }
-        state.inventory[type]--;
-        updateHUD(); saveGame();
+        updateHUD();
+        return;
     }
+    updateHUD(); saveGame();
     throwCooldown = 0.24;
 
     yawObject.updateMatrixWorld(true);
@@ -580,8 +589,7 @@ function throwSalami() {
 
 function startCatchSequence(cat, salamiType) {
     if (cat.catching) return;
-    const bonus = salamiType === 'altin' ? 0.45 : (salamiType === 'baharatli' ? 0.22 : 0);
-    const chance = clampVal(cat.cfg.baseChance + bonus + (cat.isShiny ? -0.06 : 0), 0.18, 0.98);
+    const chance = getCatchChance(cat.cfg, salamiType, cat.isShiny);
     const sphere = new THREE.Mesh(
         new THREE.SphereGeometry(1.15, 20, 16),
         new THREE.MeshBasicMaterial({ color: salamiType === 'altin' ? 0xfacc15 : (salamiType === 'baharatli' ? 0xf97316 : 0xfb7185), wireframe: true, transparent: true, opacity: 0.85 })
@@ -614,12 +622,13 @@ function completeCatch(cat, idx) {
     const pts = Math.round(cat.cfg.points * (cat.isShiny ? 2.5 : 1) * (1 + (state.combo - 1) * 0.25));
     state.score += pts; state.highScore = Math.max(state.highScore, state.score);
 
-    let bonusMsg = '';
-    if (cat.isShiny || cat.cfg.rarity === 'Efsanevi' || cat.cfg.rarity === 'Mitik') {
-        state.inventory.altin += 1; bonusMsg = ' (+1 Altın Salam!)';
-    } else if (Math.random() < 0.35) {
-        state.inventory.baharatli += 2; bonusMsg = ' (+2 Baharatlı Salam!)';
-    }
+    const rewards = rollSalamiRewards(cat.cfg);
+    state.inventory.baharatli += rewards.baharatli;
+    state.inventory.altin += rewards.altin;
+    const rewardMessages = [];
+    if (rewards.baharatli) rewardMessages.push('+1 Baharatlı Salam');
+    if (rewards.altin) rewardMessages.push('ÇOK NADİR! +1 Altın Salam');
+    const bonusMsg = rewardMessages.length ? ' (' + rewardMessages.join(' · ') + '!)' : '';
 
     saveGame();
     sound.playCatch(cat.isShiny || cat.cfg.rarity === 'Efsanevi' || cat.cfg.rarity === 'Mitik');
@@ -725,7 +734,18 @@ function selectSalami(type) {
     document.querySelectorAll('.salami-slot').forEach((b) => b.classList.toggle('slot-active', b.dataset.salami === type));
 }
 
+function updateClassicStockHUD() {
+    const count = document.getElementById('countKlasik');
+    const refill = document.getElementById('classicRefillLabel');
+    const countText = `${state.inventory.klasik}/${CLASSIC_STOCK_LIMIT}`;
+    const refillText = state.inventory.klasik < CLASSIC_STOCK_LIMIT
+        ? `+1: ${classicRefillSeconds(state)} sn` : 'Stok dolu';
+    if (count && count.textContent !== countText) count.textContent = countText;
+    if (refill && refill.textContent !== refillText) refill.textContent = refillText;
+}
+
 function updateHUD() {
+    updateClassicStockHUD();
     document.getElementById('hpBar').style.width = clampVal((state.hp / state.maxHp) * 100, 0, 100) + '%';
     document.getElementById('hpText').textContent = `${Math.round(state.hp)} / ${state.maxHp}`;
     document.getElementById('scoreText').textContent = state.score;
@@ -891,7 +911,9 @@ function bindEvents() {
     document.getElementById('resetYesBtn').addEventListener('click', (e) => {
         e.currentTarget.blur();
         state.dex = {}; state.score = 0; state.highScore = 0; state.combo = 0; state.bestCombo = 0;
-        state.inventory = { baharatli: 12, altin: 5 };
+        state.inventory = { klasik: CLASSIC_STOCK_LIMIT, baharatli: 12, altin: 0 };
+        state.classicRefillAt = 0;
+        selectSalami('klasik');
         state.companionSpecies = null; state.companionShiny = false;
         safeStorage.removeItem(SAVE_KEY);
         updateCompanionMesh(); updateHUD(); syncStorageUI(); renderKedideks();
@@ -1002,6 +1024,11 @@ function animate(now) {
     if (healCrystal) { healCrystal.rotation.y += dt * 1.6; healCrystal.position.y = 1.55 + Math.sin(elapsedTime * 2.5) * 0.14; }
     if (safeShieldMat) { shieldPulse = Math.max(0, shieldPulse - dt * 1.8); safeShieldMat.opacity = 0.10 + shieldPulse * 0.25 + Math.sin(elapsedTime * 2.2) * 0.03; }
 
+    if (gameStarted && !gameOver) {
+        if (refillClassicStock(state) > 0) { updateHUD(); saveGame(); }
+        updateClassicStockHUD();
+    }
+
     if (gameStarted && !wikiOpen && !gameOver) {
         if (throwCooldown > 0) throwCooldown = Math.max(0, throwCooldown - dt);
         if (state.comboTimer > 0) { state.comboTimer -= dt; if (state.comboTimer <= 0) state.combo = 0; }
@@ -1094,7 +1121,7 @@ function animate(now) {
                 if (kc.catching.timer <= 0) {
                     kc.catching.shakesLeft--;
                     if (kc.catching.shakesLeft <= 0) {
-                        if (Math.random() <= kc.catching.chance) completeCatch(kc, ki);
+                        if (Math.random() < kc.catching.chance) completeCatch(kc, ki);
                         else cancelCatch(kc, `😿 ${kc.cfg.name} kurtuldu!`);
                     } else { kc.catching.timer = 0.55; sound.playTick(); }
                 }

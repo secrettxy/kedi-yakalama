@@ -1,3 +1,5 @@
+import { CLASSIC_STOCK_LIMIT } from './economy.js';
+
 export const SAVE_KEY = 'kedi_yakalama_save_v6';
 export const WORLD_RADIUS = 75;
 export const HEAL_RADIUS = 5.2;
@@ -32,7 +34,8 @@ export const state = {
     bestCombo: 0,
     comboTimer: 0,
     selectedSalami: 'klasik',
-    inventory: { baharatli: 12, altin: 5 },
+    inventory: { klasik: CLASSIC_STOCK_LIMIT, baharatli: 12, altin: 0 },
+    classicRefillAt: 0,
     dex: {},
     companionSpecies: null,
     companionShiny: false,
