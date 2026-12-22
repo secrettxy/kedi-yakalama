@@ -10,7 +10,7 @@ const MOVES = [
 
 export function makeStats(cfg) {
     const rank = RANK[cfg.rarity] || 0;
-    const maxHp = 60 + rank * 10;
+    const maxHp = 85 + rank * 5;
     return { hp: maxHp, maxHp, atk: 12 + rank * 2, spd: Number.isFinite(cfg.combatSpeed) ? cfg.combatSpeed : Math.round(cfg.speed * 10) };
 }
 
