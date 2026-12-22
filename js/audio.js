@@ -111,7 +111,7 @@ export class SoundEngine {
         if (baseAudio && baseAudio.readyState >= 2) {
             try {
                 const clone = baseAudio.cloneNode();
-                const baseVolume = Math.max(0.05, Math.min(0.25, 0.05 * volumeScale));
+                const baseVolume = Math.max(0.03, Math.min(0.20, 0.03 * volumeScale));
                 clone.volume = baseVolume * this.volume;
                 this.activeMeows.set(clone, baseVolume);
                 const cleanup = () => this.activeMeows.delete(clone);
@@ -142,7 +142,7 @@ export class SoundEngine {
                 base = 560; peak = 790; end = 480; dur = 0.45; vol = 0.06;
             }
 
-            vol = Math.max(0.008, Math.min(0.11, vol * volumeScale));
+            vol = Math.max(0.0048, Math.min(0.066, vol * volumeScale * 0.6));
 
             osc.type = 'sawtooth';
             sub.type = 'triangle';
