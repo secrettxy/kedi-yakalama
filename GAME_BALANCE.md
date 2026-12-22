@@ -33,9 +33,11 @@ Normal (parlak olmayan), henüz dövüşte zayıflatılmamış kediler için, is
 ## Ödüller
 
 - Epik, Efsanevi veya Mitik kedi yakalamak: kesin 1 baharatlı salam.
-- Yalnızca Mitik kedi yakalamak: ek olarak %1 ihtimalle 1 altın salam.
+- Yalnızca Mitik kedi yakalamak: ek olarak %20 ihtimalle 1 altın salam.
 - Yaygın/Sıradışı/Nadir yakalamalar, parlak olsalar bile bu salam ödüllerini vermez.
-- Haritadaki altın salamlar baharatlıya çevrilmiştir; altın salamın yeni edinim kaynağı Mitik ödülüdür.
+- Haritadaki altın salamlar toplandıktan 120 saniye sonra, baharatlı salamlar 60 saniye sonra yeniden belirir.
+- Harita salamlarının bekleme süreleri de kaydedilir; menü açmak veya sayfayı yenilemek beklemeyi sıfırlamaz.
+- Harita toplama miktarları korunur: altın +1, baharatlı +3.
 - Boss ödül kuralı aynı yardımcıda isBoss ile desteklenir. Boss yenilgi akışı, Aslan boss aşamasında bu kurala bağlanacak.
 
 Denge sabitleri ve stok/yakalama/ödül yardımcıları: js/economy.js.

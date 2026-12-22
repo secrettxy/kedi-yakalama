@@ -10,7 +10,7 @@ import { createGrassTexture, createSalamiTexture } from './textures.js';
 import { CAT_SPECIES, SPECIES_KEYS, buildCatMesh } from './cats.js';
 import { getElement } from './elements.js';
 import {
-    CLASSIC_STOCK_LIMIT, getCatchChance, rollSalamiRewards, refillClassicStock,
+    CLASSIC_STOCK_LIMIT, PICKUP_RESPAWN_MS, getCatchChance, rollSalamiRewards, refillClassicStock,
     restoreClassicStock, consumeSalami, classicRefillSeconds
 } from './economy.js';
 
@@ -100,6 +100,7 @@ function buildSavePayload() {
             spicy: Math.max(0, Number(state.inventory.baharatli) || 0),
             golden: Math.max(0, Number(state.inventory.altin) || 0)
         },
+        pickupCooldowns: Object.fromEntries(pickups.map((p) => [p.id, p.respawnAt || 0])),
         mouseSens,
         volume: sound.volume,
         muted: !!sound.muted
@@ -136,6 +137,14 @@ function applySaveData(data) {
         state.inventory.altin = Math.max(0, Number(data.salamiStock.golden) || 0);
     }
     restoreClassicStock(state, data.salamiStock && typeof data.salamiStock === 'object' ? data.salamiStock : {});
+    const pickupCooldowns = data.pickupCooldowns && typeof data.pickupCooldowns === 'object' ? data.pickupCooldowns : {};
+    const pickupNow = Date.now();
+    for (const p of pickups) {
+        const savedAt = pickupCooldowns[p.id];
+        p.respawnAt = Number.isFinite(savedAt) ? clampVal(savedAt, 0, pickupNow + PICKUP_RESPAWN_MS[p.type]) : 0;
+        p.active = pickupNow >= p.respawnAt;
+        p.mesh.visible = p.active;
+    }
     const comp = data.companionSpeciesId || data.companionSpecies || null;
     if (comp && CAT_SPECIES[comp] && state.dex[comp]) {
         state.companionSpecies = comp;
@@ -502,18 +511,18 @@ function initScene() {
     // Toplanabilir salamlar
     [
         { x: 17, z: 8, y: 2.5, type: 'baharatli' },
-        { x: 21, z: 8, y: 3.4, type: 'baharatli' },
+        { x: 21, z: 8, y: 3.4, type: 'altin' },
         { x: -17, z: 12, y: 2.7, type: 'baharatli' },
         { x: 0, z: -16, y: 1.9, type: 'baharatli' },
         { x: -24, z: -8, y: 0.7, type: 'baharatli' },
-        { x: 25, z: -12, y: 0.7, type: 'baharatli' }
+        { x: 25, z: -12, y: 0.7, type: 'altin' }
     ].forEach((s) => {
         const m = new THREE.Mesh(
             new THREE.CylinderGeometry(0.38, 0.38, 0.12, 16),
             new THREE.MeshStandardMaterial({ map: salamiTextures[s.type], emissive: s.type === 'altin' ? 0xf59e0b : 0xea580c, emissiveIntensity: 0.35 })
         );
         m.position.set(s.x, s.y, s.z); m.rotation.x = Math.PI / 2; scene.add(m);
-        pickups.push({ mesh: m, type: s.type, baseY: s.y, active: true, respawnTimer: 0 });
+        pickups.push({ id: `${s.x},${s.z}`, mesh: m, type: s.type, baseY: s.y, active: true, respawnAt: 0 });
     });
 
     window.addEventListener('resize', handleResize);
@@ -627,7 +636,7 @@ function completeCatch(cat, idx) {
     state.inventory.altin += rewards.altin;
     const rewardMessages = [];
     if (rewards.baharatli) rewardMessages.push('+1 Baharatlı Salam');
-    if (rewards.altin) rewardMessages.push('ÇOK NADİR! +1 Altın Salam');
+    if (rewards.altin) rewardMessages.push('+1 Altın Salam');
     const bonusMsg = rewardMessages.length ? ' (' + rewardMessages.join(' · ') + '!)' : '';
 
     saveGame();
@@ -913,6 +922,7 @@ function bindEvents() {
         state.dex = {}; state.score = 0; state.highScore = 0; state.combo = 0; state.bestCombo = 0;
         state.inventory = { klasik: CLASSIC_STOCK_LIMIT, baharatli: 12, altin: 0 };
         state.classicRefillAt = 0;
+        for (const p of pickups) { p.respawnAt = 0; p.active = true; p.mesh.visible = true; }
         selectSalami('klasik');
         state.companionSpecies = null; state.companionShiny = false;
         safeStorage.removeItem(SAVE_KEY);
@@ -1076,10 +1086,10 @@ function animate(now) {
 
         for (let pk = 0; pk < pickups.length; pk++) {
             const p = pickups[pk];
-            if (!p.active) { p.respawnTimer -= dt; if (p.respawnTimer <= 0) { p.active = true; p.mesh.visible = true; } continue; }
+            if (!p.active) { if (Date.now() >= p.respawnAt) { p.active = true; p.mesh.visible = true; p.respawnAt = 0; } continue; }
             p.mesh.rotation.z += dt * 2.2; p.mesh.position.y = p.baseY + Math.sin(elapsedTime * 3 + pk) * 0.12;
             if (Math.hypot(state.player.x - p.mesh.position.x, state.player.z - p.mesh.position.z) < 1.35 && Math.abs(state.player.y - p.baseY) < 1.8) {
-                p.active = false; p.mesh.visible = false; p.respawnTimer = 24;
+                p.active = false; p.mesh.visible = false; p.respawnAt = Date.now() + PICKUP_RESPAWN_MS[p.type];
                 const gain = p.type === 'altin' ? 1 : 3;
                 state.inventory[p.type] = (state.inventory[p.type] || 0) + gain;
                 sound.playPickup(); showToast(`🥩 +${gain} ${p.type === 'altin' ? 'Altın' : 'Baharatlı'} Salam buldun!`, 'bg-amber-600');

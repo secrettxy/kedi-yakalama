@@ -1,7 +1,8 @@
 // Web prototipi dengesi: bir klasik salam her 12 saniyede yenilenir.
 export const CLASSIC_STOCK_LIMIT = 6;
 export const CLASSIC_REFILL_MS = 12000;
-export const MYTHIC_GOLD_DROP_CHANCE = 0.01;
+export const MYTHIC_GOLD_DROP_CHANCE = 0.20;
+export const PICKUP_RESPAWN_MS = Object.freeze({ baharatli: 60000, altin: 120000 });
 
 export const BASE_CATCH_CHANCES = Object.freeze({
     'Yaygın': 0.70,
