@@ -183,3 +183,17 @@ html, body {
     background: radial-gradient(circle, transparent 45%, rgba(225, 29, 72, 0.55) 100%);
     opacity: 0; transition: opacity 0.12s ease-out;
 }
+
+/* Yakındaki vahşi kedi: G menzili ve fiziksel yakalama ipucu */
+#catInteractionHint {
+    position: fixed; left: 50%; bottom: 155px; transform: translateX(-50%);
+    z-index: 25; max-width: calc(100vw - 24px); width: max-content;
+    padding: 10px 16px; border: 1px solid #fbbf24; border-radius: 16px;
+    background: rgba(15, 23, 42, .94); color: #fff; text-align: center;
+    box-shadow: 0 8px 24px #0004; pointer-events: none;
+}
+#catInteractionHint[hidden] { display: none; }
+#catInteractionHint[data-in-range="true"] { border-color: #34d399; }
+#catInteractionName { font-size: 14px; font-weight: 700; }
+#catInteractionActions { font-size: 12px; margin-top: 3px; color: #e2e8f0; }
+@media (max-height: 500px) { #catInteractionHint { bottom: 115px; padding: 6px 12px; } }

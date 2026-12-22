@@ -87,6 +87,47 @@ const combat = createCombat({
     onCaught: (cat) => { const index = cats.indexOf(cat); if (index >= 0) completeCatch(cat, index); }
 });
 
+// G eylemi ve mesafe göstergesi aynı hedef seçimini kullanır.
+function findNearbyWildCat(range) {
+    let target = null, nearest = range;
+    for (const cat of cats) {
+        if (cat.catching) continue;
+        const distance = Math.hypot(cat.group.position.x-state.player.x, cat.group.position.z-state.player.z);
+        if (distance <= nearest) { target = cat; nearest = distance; }
+    }
+    return target;
+}
+
+let interactionRing = null;
+function updateCatInteractionHint() {
+    const hint = document.getElementById('catInteractionHint');
+    if (!hint) return;
+    const active = gameStarted && !wikiOpen && !combat.isOpen() && !gameOver && !state.inSafeZone;
+    const target = active ? findNearbyWildCat(12) : null;
+    hint.hidden = !target;
+    if (interactionRing) interactionRing.visible = false;
+    if (!target) return;
+    const distance = Math.hypot(target.group.position.x-state.player.x,target.group.position.z-state.player.z);
+    const inRange = distance <= 8;
+    const companionReady = state.companionSpecies && state.dex[state.companionSpecies];
+    const stunned = target.combatStats && target.combatStats.hp <= 0;
+    const title = target.cfg.name + (stunned ? ' · Sersemlemiş' : '') + ' · ' + distance.toFixed(1) + ' m';
+    const actions = !inRange ? 'Biraz yaklaş · Savaş mesafesi: 8 m'
+        : !companionReady ? 'F: Nişan alıp salam at · Savaş için Kedideks’ten yoldaş seç'
+        : stunned ? 'F: Nişan alıp yakala · G: Yakalama menüsü'
+        : 'G: Savaş · F: Nişan alıp salam at / yakala';
+    const name = document.getElementById('catInteractionName');
+    const help = document.getElementById('catInteractionActions');
+    if (name.textContent !== title) name.textContent = title;
+    if (help.textContent !== actions) help.textContent = actions;
+    hint.dataset.inRange = String(inRange);
+    if (inRange && interactionRing) {
+        interactionRing.visible = true;
+        interactionRing.position.set(target.group.position.x, 0.06, target.group.position.z);
+        interactionRing.scale.setScalar(target.cfg.scale);
+    }
+}
+
 function startCompanionBattle() {
     if (!gameStarted || wikiOpen || combat.isOpen() || gameOver) return;
     if (state.inSafeZone) { showToast('Güvenli alanda dövüş başlatılamaz.'); return; }
@@ -94,12 +135,9 @@ function startCompanionBattle() {
     if (!species || !CAT_SPECIES[species] || !state.dex[species]) {
         showToast('Önce bir kedi yakala; Kedideks’ten Yoldaş Yap seç.'); return;
     }
-    const nearby = cats.filter(cat => !cat.catching &&
-        Math.hypot(cat.group.position.x-state.player.x,cat.group.position.z-state.player.z)<=8);
-    nearby.sort((a,b)=>Math.hypot(a.group.position.x-state.player.x,a.group.position.z-state.player.z)-
-        Math.hypot(b.group.position.x-state.player.x,b.group.position.z-state.player.z));
-    if (!nearby.length) { showToast('Dövüşmek için bir kediye yaklaş (8 metre).'); return; }
-    combat.start(nearby[0],species,CAT_SPECIES[species]);
+    const target = findNearbyWildCat(8);
+    if (!target) { showToast('Dövüşmek için bir kediye yaklaş (8 metre).'); return; }
+    combat.start(target,species,CAT_SPECIES[species]);
 }
 
 // ============================================================
@@ -525,6 +563,14 @@ function initScene() {
 
     const healCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.65 }));
     healCrystal.position.y = 1.55; healCrystal.name = 'healCrystal'; scene.add(healCrystal);
+
+    interactionRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.05, 1.18, 40),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    interactionRing.rotation.x = -Math.PI / 2;
+    interactionRing.visible = false;
+    scene.add(interactionRing);
 
     // Platformlar & Ağaçlar
     addBoxColliderProp(13, 8, 3.6, 1.0, 3.6, 0x94a3b8);
@@ -1295,6 +1341,7 @@ function animate(now) {
         pt.mesh.scale.setScalar(Math.max(0.05, pt.life / pt.maxLife));
     }
 
+    updateCatInteractionHint();
     renderer.render(scene, camera);
 }
 
