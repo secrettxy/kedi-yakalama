@@ -1344,14 +1344,22 @@ function animate(now) {
             // Sınır yönlendirmesi gerçek hareket vektörüne uygulanır:
             // kaçan/kovalayan kediler de çite doğru koşup sıkışmasın.
             const radius = Math.hypot(kc.group.position.x, kc.group.position.z);
-            if (radius > WORLD_RADIUS - 6) {
-                const radialX = kc.group.position.x / radius, radialZ = kc.group.position.z / radius;
-                const outward = dirX * radialX + dirZ * radialZ;
-                if (outward > 0) {
-                    dirX -= 2 * outward * radialX;
-                    dirZ -= 2 * outward * radialZ;
-                    kc.wanderAngle = Math.atan2(dirX, dirZ);
-                    kc.wanderTimer = 1.8;
+            if (!kc.cfg.isBoss) {
+                // Dış sınırdan dönüş tamamlanmadan kaçış yönüne geri geçme.
+                if (radius > WORLD_RADIUS - 6 && !kc.avoidingFence) {
+                    kc.avoidingFence = true;
+                    const tangentX = -kc.group.position.z / radius;
+                    const tangentZ = kc.group.position.x / radius;
+                    kc.fenceTurnSide = dirX*tangentX + dirZ*tangentZ >= 0 ? 1 : -1;
+                }
+                if (radius < WORLD_RADIUS - 14) kc.avoidingFence = false;
+                if (kc.avoidingFence && radius > 0.001) {
+                    const radialX = kc.group.position.x / radius, radialZ = kc.group.position.z / radius;
+                    const side = kc.fenceTurnSide || 1;
+                    dirX = -radialX * 0.8 - radialZ * 0.6 * side;
+                    dirZ = -radialZ * 0.8 + radialX * 0.6 * side;
+                    kc.wanderAngle = Math.atan2(dirX,dirZ);
+                    kc.wanderTimer = 2;
                 }
             }
             let nx = kc.group.position.x + dirX * moveSpeed * dt, nz = kc.group.position.z + dirZ * moveSpeed * dt;
