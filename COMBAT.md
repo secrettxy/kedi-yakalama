@@ -12,3 +12,8 @@
 - Dövüş sırasında dünya durur; klasik salamın gerçek zamanlı yenilenmesi devam eder.
 - Ayrılmak serbesttir. Yoldaş HP'si sıfırsa saldırı/yakalama kapanır, merkezde iyileşmen gerekir.
 - Aslan ve dördüncü imza hamlesi sonraki aşama. Ayrı takım/envanter ekranı yoktur.
+
+## Güncel HP dengesi
+
+Yaygın 85 · Sıradışı 90 · Nadir 95 · Epik 100 · Efsanevi 105 · Mitik 110 HP.
+Bu değerler yoldaş ve vahşi kediler için aynıdır. Önceki kayıtların mevcut HP'si korunur; merkezde iyileşince yeni maksimuma dolar.
