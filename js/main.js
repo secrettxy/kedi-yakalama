@@ -8,8 +8,9 @@ import { safeStorage, encodeSaveCode, decodeSaveCode, copyTextSafe } from './sto
 import { SoundEngine } from './audio.js';
 import { createGrassTexture, createSalamiTexture } from './textures.js';
 import { CAT_SPECIES, SPECIES_KEYS, buildCatMesh } from './cats.js';
-import { getElement } from './elements.js';
-import { createCombat } from './combat.js';
+import { getElement, getCatElementLabel } from './elements.js';
+import { createCombat, makeStats } from './combat.js';
+import { LION_DEN, LION_RECOVERY_MS, buildLionDen, lionDirection } from './lion.js';
 import {
     CLASSIC_STOCK_LIMIT, PICKUP_RESPAWN_MS, getCatchChance, rollSalamiRewards, refillClassicStock,
     restoreClassicStock, consumeSalami, classicRefillSeconds
@@ -76,6 +77,7 @@ const salamiTextures = {
     altin: createSalamiTexture('altin')
 };
 
+let lionRecoveryAt = 0, lionCaptured = false;
 const combat = createCombat({
     sound,
     save: () => saveGame(),
@@ -84,6 +86,18 @@ const combat = createCombat({
     notify: (text) => showToast(text),
     onOpen: () => { resetAllInputs(); safeExitPointerLock(); syncUI(); },
     onClose: () => { resetAllInputs(); lastTime = performance.now(); focusCanvas(); syncUI(); },
+    onDefeated: (cat) => {
+        if (!cat.cfg.isBoss || cat.defeatAwarded) return;
+        cat.defeatAwarded=true;
+        lionRecoveryAt=Date.now()+LION_RECOVERY_MS;
+        lionCaptured=false;
+        state.inventory.altin+=3;
+        showToast('🦁 Aslan yenildi! +3 Altın Salam. 2 dakika sonra toparlanır.','bg-amber-600');
+        updateHUD();saveGame();
+    },
+    onLost: (cat) => {
+        cat.recovery={start:Date.now(),hp:cat.combatStats.hp};
+    },
     onCaught: (cat) => { const index = cats.indexOf(cat); if (index >= 0) completeCatch(cat, index); }
 });
 
@@ -154,6 +168,8 @@ function buildSavePayload() {
     return {
         v: 8,
         combatHp: combat.getSave(),
+        lionRecoveryAt,
+        lionCaptured,
         caughtCats,
         score: state.score,
         highScore: Math.max(state.highScore, state.score),
@@ -194,6 +210,9 @@ function applySaveData(data) {
         });
     }
     state.dex = newDex;
+    lionRecoveryAt=Number.isFinite(data.lionRecoveryAt) ? clampVal(data.lionRecoveryAt,0,Date.now()+LION_RECOVERY_MS) : 0;
+    lionCaptured=!!data.lionCaptured;
+    syncLionBoss();
     combat.restore(data.combatHp);
     state.score = Math.max(0, Number(data.score) || 0);
     state.highScore = Math.max(state.score, Number(data.highScore) || 0);
@@ -572,6 +591,8 @@ function initScene() {
     interactionRing.visible = false;
     scene.add(interactionRing);
 
+    buildLionDen(scene, addBoxColliderProp);
+
     // Platformlar & Ağaçlar
     addBoxColliderProp(13, 8, 3.6, 1.0, 3.6, 0x94a3b8);
     addBoxColliderProp(17, 8, 3.2, 1.9, 3.2, 0x64748b);
@@ -706,7 +727,8 @@ function completeCatch(cat, idx) {
     const pts = Math.round(cat.cfg.points * (cat.isShiny ? 2.5 : 1) * (1 + (state.combo - 1) * 0.25));
     state.score += pts; state.highScore = Math.max(state.highScore, state.score);
 
-    const rewards = rollSalamiRewards(cat.cfg);
+    if (cat.cfg.isBoss) { lionRecoveryAt=Math.max(lionRecoveryAt,Date.now()+LION_RECOVERY_MS);lionCaptured=true; }
+    const rewards = cat.cfg.isBoss ? {baharatli:0,altin:0} : rollSalamiRewards(cat.cfg);
     state.inventory.baharatli += rewards.baharatli;
     state.inventory.altin += rewards.altin;
     const rewardMessages = [];
@@ -717,11 +739,39 @@ function completeCatch(cat, idx) {
     saveGame();
     sound.playCatch(cat.isShiny || cat.cfg.rarity === 'Efsanevi' || cat.cfg.rarity === 'Mitik');
     showToast(`${isNew ? '🎉 YENİ! ' : '✅ '}${cat.isShiny ? '✨ PARLAK ' : ''}${cat.cfg.name} yakalandı! +${pts}${bonusMsg}`, cat.isShiny ? 'bg-amber-500' : 'bg-emerald-600');
-    updateHUD(); spawnCat();
+    updateHUD(); if (!cat.cfg.isBoss) spawnCat();
+}
+
+function syncLionBoss() {
+    for (let i=cats.length-1;i>=0;i--) if(cats[i].cfg.isBoss) {
+        scene.remove(cats[i].group);cats.splice(i,1);
+    }
+    // Yakalanmış boss, bir sonraki karşılaşmaya kadar haritada görünmez.
+    if (lionCaptured && lionRecoveryAt>Date.now()) return;
+    const lion=buildCatMesh('aslan',false,false);
+    lion.group.position.set(LION_DEN.x,0,LION_DEN.z);
+    lion.combatStats=makeStats(lion.cfg);
+    if(lionRecoveryAt>Date.now()) {lion.combatStats.hp=0;lion.defeatAwarded=true;}
+    scene.add(lion.group);cats.push(lion);
+}
+
+function updateWildRecovery() {
+    const now=Date.now();
+    if(combat.isOpen()) return;
+    for(const cat of cats) {
+        if(!cat.recovery || cat.catching) continue;
+        const fraction=Math.min(1,(now-cat.recovery.start)/10000);
+        cat.combatStats.hp=Math.round(cat.recovery.hp+(cat.combatStats.maxHp-cat.recovery.hp)*fraction);
+        if(fraction>=1) delete cat.recovery;
+    }
+    if(lionRecoveryAt>0 && now>=lionRecoveryAt && !cats.some(cat=>cat.cfg.isBoss&&cat.catching)) {
+        lionRecoveryAt=0;lionCaptured=false;syncLionBoss();saveGame();
+    }
 }
 
 function spawnCat() {
-    const sp = SPECIES_KEYS[Math.floor(Math.random() * SPECIES_KEYS.length)];
+    const normalKeys = SPECIES_KEYS.filter(key => !CAT_SPECIES[key].isBoss);
+    const sp = normalKeys[Math.floor(Math.random() * normalKeys.length)];
     const activeShinyCount = cats.filter((c) => c.isShiny).length;
     const isShiny = (activeShinyCount < MAX_ACTIVE_WILD_SHINY && Math.random() < SHINY_RATE);
     const cat = buildCatMesh(sp, isShiny, false);
@@ -782,7 +832,7 @@ function renderKedideks() {
                 <div class="text-3xl mb-1">${entry ? cfg.icon : '❓'}</div>
                 <div class="text-sm font-bold text-slate-900">${entry ? cfg.name : 'Bilinmiyor'}</div>
                 <div class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1" style="background:${rarCol}44; color:#0f172a">${cfg.rarity}</div>
-                <div class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 ml-1" style="background:${el.color}33; color:#0f172a">${el.icon} ${el.name}</div>
+                <div class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 ml-1" style="background:${el.color}33; color:#0f172a">${el.icon} ${getCatElementLabel(cfg)}</div>
                 <div class="text-[11px] text-slate-600 mt-1">${entry ? cfg.desc : 'Bu türü henüz keşfetmedin.'}</div>
                 ${entry ? `<div class="text-[11px] font-bold text-slate-800 mt-1">Yakalanan: ${entry.count}</div>` : ''}
                 ${entry && entry.shiny ? '<div class="text-[10px] font-bold text-amber-600 mt-0.5">✨ Parlak Yakalandı</div>' : ''}
@@ -868,6 +918,10 @@ function drawRadar(elapsed) {
     radarCtx.fillStyle = 'rgba(16, 185, 129, 0.38)'; radarCtx.strokeStyle = '#34d399'; radarCtx.lineWidth = 1.5;
     radarCtx.beginPath(); radarCtx.arc(cx, cy, HEAL_RADIUS * scale, 0, Math.PI * 2); radarCtx.fill(); radarCtx.stroke();
 
+    radarCtx.fillStyle='rgba(217,151,55,0.4)';radarCtx.strokeStyle='#f59e0b';
+    radarCtx.beginPath();radarCtx.arc(cx+LION_DEN.x*scale,cy+LION_DEN.z*scale,LION_DEN.radius*scale,0,Math.PI*2);
+    radarCtx.fill();radarCtx.stroke();
+    radarCtx.fillStyle='#fcd34d';radarCtx.font='bold 10px sans-serif';radarCtx.fillText('A',cx+LION_DEN.x*scale-3,cy+LION_DEN.z*scale+3);
     for (const col of solidColliders) {
         radarCtx.fillStyle = 'rgba(148, 163, 184, 0.45)';
         radarCtx.beginPath(); radarCtx.arc(cx + col.x * scale, cy + col.z * scale, 2, 0, Math.PI * 2); radarCtx.fill();
@@ -996,6 +1050,7 @@ function bindEvents() {
     document.getElementById('resetYesBtn').addEventListener('click', (e) => {
         e.currentTarget.blur();
         combat.reset();
+        lionRecoveryAt=0;syncLionBoss();
         state.dex = {}; state.score = 0; state.highScore = 0; state.combo = 0; state.bestCombo = 0;
         state.inventory = { klasik: CLASSIC_STOCK_LIMIT, baharatli: 12, altin: 0 };
         state.classicRefillAt = 0;
@@ -1115,6 +1170,7 @@ function animate(now) {
     if (gameStarted && !gameOver) {
         if (refillClassicStock(state) > 0) { updateHUD(); combat.refresh(); saveGame(); }
         updateClassicStockHUD();
+        updateWildRecovery();
     }
 
     if (gameStarted && !wikiOpen && !combat.isOpen() && !gameOver) {
@@ -1225,7 +1281,18 @@ function animate(now) {
 
             let moveSpeed = kc.cfg.speed * (kc.dashTimer > 0 ? 1.55 : 0.72);
             let dirX = 0, dirZ = 0;
-            if (kc.cfg.grumpy && !state.inSafeZone && distP < 12) {
+            if (kc.cfg.isBoss) {
+                const direction=lionDirection(kc,state.player,elapsedTime);
+                dirX=direction.x;dirZ=direction.z;
+                moveSpeed=kc.cfg.speed*(direction.aggressive?1.05:0.45);
+                if(direction.aggressive && distP<4 && state.companionSpecies && state.dex[state.companionSpecies] && combat.getSave()[state.companionSpecies] !== 0) {
+                    if(combat.start(kc,state.companionSpecies,CAT_SPECIES[state.companionSpecies])) break;
+                }
+                if(direction.aggressive && distP<2 && kc.attackCd<=0 && !state.companionSpecies) {
+                    kc.attackCd=1.5;state.hp=Math.max(0,state.hp-12);sound.playHurt();triggerDamageFlash();updateHUD();
+                    if(state.hp<=0) {gameOver=true;safeExitPointerLock();document.getElementById('gameOverStats').textContent='Aslan bölgesinde yenildin.';syncUI();}
+                }
+            } else if (kc.cfg.grumpy && !state.inSafeZone && distP < 12) {
                 dirX = dxP / (distP || 1); dirZ = dzP / (distP || 1); moveSpeed = kc.cfg.speed * 1.05;
                 if (distP < 1.35 && kc.attackCd <= 0) {
                     kc.attackCd = 1.1; state.hp = Math.max(0, state.hp - 12);
@@ -1352,6 +1419,7 @@ try {
         initScene();
         bindEvents();
         loadGameOnStartup();
+        syncLionBoss();
         while (cats.length < ACTIVE_WILD_CAT_TARGET) spawnCat();
         updateHUD();
         syncStorageUI();

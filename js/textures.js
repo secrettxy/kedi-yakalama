@@ -104,7 +104,7 @@ export function createNameplateTexture(cfg, isShiny, isCompanion) {
     ctx.clearRect(0, 0, w, h);
 
     const rarCol = RARITY_COLORS[cfg.rarity] || '#cbd5e1';
-    const el = getElement(cfg.element);
+    const el = { ...getElement(cfg.element), icon: (cfg.elements || [cfg.element]).map(id => getElement(id).icon).join('') };
     const borderCol = isShiny ? '#facc15' : (isCompanion ? '#f472b6' : rarCol);
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
