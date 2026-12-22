@@ -91,7 +91,9 @@ const combat = createCombat({
         cat.defeatAwarded=true;
         lionRecoveryAt=Date.now()+LION_RECOVERY_MS;
         lionCaptured=false;
-        showToast('🦁 Aslan sersemledi! Yakaladığında +3 Altın Salam.','bg-amber-600');
+        state.inventory.altin+=3;
+        showToast('🦁 Aslan yenildi! +3 Altın Salam. Yakalarsan ayrıca +3 Altın Salam.','bg-amber-600');
+        updateHUD();
         saveGame();
     },
     onLost: (cat) => {
