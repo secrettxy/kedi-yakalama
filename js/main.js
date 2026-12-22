@@ -9,6 +9,7 @@ import { SoundEngine } from './audio.js';
 import { createGrassTexture, createSalamiTexture } from './textures.js';
 import { CAT_SPECIES, SPECIES_KEYS, buildCatMesh } from './cats.js';
 import { getElement, getCatElementLabel } from './elements.js';
+import { buildLandscape, drawLandscapeRadar } from './landscape.js';
 import { createCombat, makeStats } from './combat.js';
 import { LION_DEN, LION_RECOVERY_MS, buildLionDen, lionDirection } from './lion.js';
 import {
@@ -594,6 +595,7 @@ function initScene() {
     scene.add(interactionRing);
 
     buildLionDen(scene, addBoxColliderProp, solidColliders);
+    buildLandscape(scene, solidColliders);
 
     // Platformlar & Ağaçlar
     addBoxColliderProp(13, 8, 3.6, 1.0, 3.6, 0x94a3b8);
@@ -916,6 +918,8 @@ function drawRadar(elapsed) {
     radarCtx.clearRect(0, 0, w, h);
     radarCtx.fillStyle = 'rgba(15, 23, 42, 0.80)';
     radarCtx.beginPath(); radarCtx.arc(cx, cy, w / 2 - 1, 0, Math.PI * 2); radarCtx.fill();
+
+    drawLandscapeRadar(radarCtx,cx,cy,scale);
 
     radarCtx.fillStyle = 'rgba(16, 185, 129, 0.38)'; radarCtx.strokeStyle = '#34d399'; radarCtx.lineWidth = 1.5;
     radarCtx.beginPath(); radarCtx.arc(cx, cy, HEAL_RADIUS * scale, 0, Math.PI * 2); radarCtx.fill(); radarCtx.stroke();
