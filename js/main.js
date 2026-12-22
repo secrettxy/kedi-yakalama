@@ -1294,6 +1294,11 @@ function animate(now) {
             if (kc.combatStats && kc.combatStats.hp <= 0) continue;
             const dxP = state.player.x - kc.group.position.x, dzP = state.player.z - kc.group.position.z;
             const distP = Math.hypot(dxP, dzP);
+            // Aynı mesafe eşiğinde kaçış/dolaşma arasında titreşmesin.
+            if (kc.cfg.skittish) {
+                if (distP < 10) kc.fleeing = true;
+                else if (distP > 14) kc.fleeing = false;
+            }
             if (kc.attackCd > 0) kc.attackCd -= dt;
             if (kc.dashTimer > 0) kc.dashTimer -= dt;
 
@@ -1318,8 +1323,9 @@ function animate(now) {
                         syncUI();
                     }
                 }
-            } else if (kc.cfg.skittish && distP < 10) {
+            } else if (kc.cfg.skittish && kc.fleeing) {
                 dirX = -dxP / (distP || 1); dirZ = -dzP / (distP || 1); moveSpeed = kc.cfg.speed * 1.2;
+                kc.wanderAngle = Math.atan2(dirX, dirZ); kc.wanderTimer = 2;
             } else {
                 const radius = Math.hypot(kc.group.position.x, kc.group.position.z);
                 // İki eşik, dönüş ile dolaşma arasında her karede gidip gelmeyi önler.
@@ -1358,7 +1364,11 @@ function animate(now) {
             const res = resolveHorizontal(nx, nz, 0.55 * kc.cfg.scale, 0);
             kc.group.position.x = res.x; kc.group.position.z = res.z;
             kc.group.position.y = kc.cfg.hoppy ? Math.abs(Math.sin(elapsedTime * 7 + kc.animPhase)) * 0.28 : 0;
-            if (Math.hypot(dirX, dirZ) > 0.01) kc.group.rotation.y = Math.atan2(dirX, dirZ);
+            if (Math.hypot(dirX, dirZ) > 0.01) {
+                const targetYaw = Math.atan2(dirX, dirZ);
+                const difference = Math.atan2(Math.sin(targetYaw-kc.group.rotation.y), Math.cos(targetYaw-kc.group.rotation.y));
+                kc.group.rotation.y += difference * (1-Math.exp(-12*dt));
+            }
 
             kc.animPhase += dt * moveSpeed * 2.2;
             const swing = Math.sin(kc.animPhase) * 0.45;
