@@ -9,6 +9,7 @@ import { SoundEngine } from './audio.js';
 import { createGrassTexture, createSalamiTexture } from './textures.js';
 import { CAT_SPECIES, SPECIES_KEYS, buildCatMesh } from './cats.js';
 import { getElement } from './elements.js';
+import { createCombat } from './combat.js';
 import {
     CLASSIC_STOCK_LIMIT, PICKUP_RESPAWN_MS, getCatchChance, rollSalamiRewards, refillClassicStock,
     restoreClassicStock, consumeSalami, classicRefillSeconds
@@ -75,6 +76,32 @@ const salamiTextures = {
     altin: createSalamiTexture('altin')
 };
 
+const combat = createCombat({
+    sound,
+    save: () => saveGame(),
+    inventory: () => state.inventory,
+    consume: (type) => { const used = consumeSalami(state, type); updateHUD(); if (used) saveGame(); return used; },
+    notify: (text) => showToast(text),
+    onOpen: () => { resetAllInputs(); safeExitPointerLock(); syncUI(); },
+    onClose: () => { resetAllInputs(); lastTime = performance.now(); focusCanvas(); syncUI(); },
+    onCaught: (cat) => { const index = cats.indexOf(cat); if (index >= 0) completeCatch(cat, index); }
+});
+
+function startCompanionBattle() {
+    if (!gameStarted || wikiOpen || combat.isOpen() || gameOver) return;
+    if (state.inSafeZone) { showToast('Güvenli alanda dövüş başlatılamaz.'); return; }
+    const species = state.companionSpecies;
+    if (!species || !CAT_SPECIES[species] || !state.dex[species]) {
+        showToast('Önce bir kedi yakala; Kedideks’ten Yoldaş Yap seç.'); return;
+    }
+    const nearby = cats.filter(cat => !cat.catching &&
+        Math.hypot(cat.group.position.x-state.player.x,cat.group.position.z-state.player.z)<=8);
+    nearby.sort((a,b)=>Math.hypot(a.group.position.x-state.player.x,a.group.position.z-state.player.z)-
+        Math.hypot(b.group.position.x-state.player.x,b.group.position.z-state.player.z));
+    if (!nearby.length) { showToast('Dövüşmek için bir kediye yaklaş (8 metre).'); return; }
+    combat.start(nearby[0],species,CAT_SPECIES[species]);
+}
+
 // ============================================================
 // KAYIT SİSTEMİ
 // ============================================================
@@ -87,7 +114,8 @@ function buildSavePayload() {
         }
     });
     return {
-        v: 7,
+        v: 8,
+        combatHp: combat.getSave(),
         caughtCats,
         score: state.score,
         highScore: Math.max(state.highScore, state.score),
@@ -128,6 +156,7 @@ function applySaveData(data) {
         });
     }
     state.dex = newDex;
+    combat.restore(data.combatHp);
     state.score = Math.max(0, Number(data.score) || 0);
     state.highScore = Math.max(state.score, Number(data.highScore) || 0);
     state.bestCombo = Math.max(0, Number(data.bestCombo) || 0);
@@ -286,13 +315,13 @@ function syncUI() {
     if (kedideksModal) { kedideksModal.classList.toggle('hidden', !wikiOpen); kedideksModal.style.display = wikiOpen ? 'flex' : 'none'; kedideksModal.style.pointerEvents = wikiOpen ? 'auto' : 'none'; }
     if (hud) { hud.classList.toggle('hidden', !gameStarted); hud.style.display = gameStarted ? 'block' : 'none'; }
 
-    const showReticle = (gameStarted && !wikiOpen && !gameOver && crosshairEnabled);
+    const showReticle = (gameStarted && !wikiOpen && !combat.isOpen() && !gameOver && crosshairEnabled);
     if (reticle) {
         reticle.classList.toggle('reticle-hidden', !showReticle);
         reticle.classList.toggle('reticle-safe', state.inSafeZone);
     }
     if (safeBadge) {
-        const showSafe = (gameStarted && !wikiOpen && !gameOver && state.inSafeZone);
+        const showSafe = (gameStarted && !wikiOpen && !combat.isOpen() && !gameOver && state.inSafeZone);
         safeBadge.classList.toggle('hidden', !showSafe);
         safeBadge.style.display = showSafe ? 'block' : 'none';
     }
@@ -315,7 +344,7 @@ function startGame() {
 }
 
 function openWiki(tab = 'dex') {
-    if (!gameStarted || wikiOpen || gameOver) return;
+    if (!gameStarted || wikiOpen || combat.isOpen() || gameOver) return;
     wikiOpen = true;
     resetAllInputs(); safeExitPointerLock();
     switchWikiTab(tab); renderKedideks(); syncStorageUI(); syncUI();
@@ -550,7 +579,7 @@ function spawnBurst(pos, color, count = 8, speed = 4.2, life = 0.55) {
 }
 
 function throwSalami() {
-    if (!gameStarted || wikiOpen || gameOver || throwCooldown > 0) return;
+    if (!gameStarted || wikiOpen || combat.isOpen() || gameOver || throwCooldown > 0) return;
     sound.unlock();
     if (state.inSafeZone) {
         sound.playBlocked();
@@ -598,7 +627,7 @@ function throwSalami() {
 
 function startCatchSequence(cat, salamiType) {
     if (cat.catching) return;
-    const chance = getCatchChance(cat.cfg, salamiType, cat.isShiny);
+    const chance = combat.getCatchChance(cat, salamiType);
     const sphere = new THREE.Mesh(
         new THREE.SphereGeometry(1.15, 20, 16),
         new THREE.MeshBasicMaterial({ color: salamiType === 'altin' ? 0xfacc15 : (salamiType === 'baharatli' ? 0xf97316 : 0xfb7185), wireframe: true, transparent: true, opacity: 0.85 })
@@ -845,6 +874,7 @@ function bindEvents() {
         } catch (_) {}
         focusCanvas();
     });
+    document.getElementById('combatBtn').addEventListener('click', (e) => { e.currentTarget.blur(); startCompanionBattle(); });
     document.getElementById('muteBtn').addEventListener('click', (e) => {
         e.currentTarget.blur(); sound.muted = !sound.muted;
         syncSoundControls();
@@ -919,6 +949,7 @@ function bindEvents() {
     });
     document.getElementById('resetYesBtn').addEventListener('click', (e) => {
         e.currentTarget.blur();
+        combat.reset();
         state.dex = {}; state.score = 0; state.highScore = 0; state.combo = 0; state.bestCombo = 0;
         state.inventory = { klasik: CLASSIC_STOCK_LIMIT, baharatli: 12, altin: 0 };
         state.classicRefillAt = 0;
@@ -964,11 +995,11 @@ function bindEvents() {
         if (code === 'Tab' && !typingInBox) e.preventDefault();
         if ((code === 'KeyK' || code === 'Tab') && !typingInBox) {
             e.preventDefault();
-            if (!e.repeat && gameStarted && !gameOver) wikiOpen ? closeWiki(false) : openWiki('dex');
+            if (!e.repeat && gameStarted && !gameOver && !combat.isOpen()) wikiOpen ? closeWiki(false) : openWiki('dex');
             return;
         }
         if (code === 'Escape' && wikiOpen) { e.preventDefault(); if (!e.repeat) closeWiki(false); return; }
-        if (!gameStarted || wikiOpen || gameOver || typingInBox) return;
+        if (!gameStarted || wikiOpen || combat.isOpen() || gameOver || typingInBox) return;
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) e.preventDefault();
         keys[code] = true;
         if (code === 'KeyL' && !e.repeat) { safeRequestPointerLock(); return; }
@@ -977,13 +1008,14 @@ function bindEvents() {
         if (code === 'Digit1') selectSalami('klasik');
         if (code === 'Digit2') selectSalami('baharatli');
         if (code === 'Digit3') selectSalami('altin');
+        if (code === 'KeyG' && !e.repeat) startCompanionBattle();
         if (code === 'KeyF' && !e.repeat) throwSalami();
         if (code === 'Space' && !e.repeat) { spaceJustPressed = true; jumpBufferTimer = 0.14; }
     }, { capture: true, passive: false });
 
     window.addEventListener('keyup', (e) => { keys[e.code] = false; }, { capture: true, passive: false });
     window.addEventListener('wheel', (e) => {
-        if (!gameStarted || wikiOpen || gameOver) return;
+        if (!gameStarted || wikiOpen || combat.isOpen() || gameOver) return;
         const order = ['klasik', 'baharatli', 'altin'];
         const idx = (order.indexOf(state.selectedSalami) + (e.deltaY > 0 ? 1 : -1) + order.length) % order.length;
         if (order[idx] === 'klasik' || (state.inventory[order[idx]] || 0) > 0) selectSalami(order[idx]);
@@ -991,7 +1023,7 @@ function bindEvents() {
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
-        if (!gameStarted || wikiOpen || gameOver || isOverHUD) return;
+        if (!gameStarted || wikiOpen || combat.isOpen() || gameOver || isOverHUD) return;
         sound.unlock(); focusCanvas();
         if (!isPointerLocked) safeRequestPointerLock();
         if (e.button === 0) mouseDown = true;
@@ -999,7 +1031,7 @@ function bindEvents() {
         isDragging = false; dragMoved = 0; lastMouseX = e.clientX; lastMouseY = e.clientY;
     });
     window.addEventListener('mousemove', (e) => {
-        if (!gameStarted || wikiOpen || gameOver) return;
+        if (!gameStarted || wikiOpen || combat.isOpen() || gameOver) return;
         if (isPointerLocked) {
             pendingMouseDX += clampVal(e.movementX || 0, -60, 60);
             pendingMouseDY += clampVal(e.movementY || 0, -60, 60);
@@ -1014,7 +1046,7 @@ function bindEvents() {
         }
     });
     window.addEventListener('mouseup', (e) => {
-        if (!gameStarted || wikiOpen || gameOver) return;
+        if (!gameStarted || wikiOpen || combat.isOpen() || gameOver) return;
         if (e.button === 0 && mouseDown && !isDragging && e.target === canvas) throwSalami();
         if (e.button === 0) mouseDown = false;
         if (e.button === 1 || e.button === 2) rightMouseDown = false;
@@ -1035,11 +1067,11 @@ function animate(now) {
     if (safeShieldMat) { shieldPulse = Math.max(0, shieldPulse - dt * 1.8); safeShieldMat.opacity = 0.10 + shieldPulse * 0.25 + Math.sin(elapsedTime * 2.2) * 0.03; }
 
     if (gameStarted && !gameOver) {
-        if (refillClassicStock(state) > 0) { updateHUD(); saveGame(); }
+        if (refillClassicStock(state) > 0) { updateHUD(); combat.refresh(); saveGame(); }
         updateClassicStockHUD();
     }
 
-    if (gameStarted && !wikiOpen && !gameOver) {
+    if (gameStarted && !wikiOpen && !combat.isOpen() && !gameOver) {
         if (throwCooldown > 0) throwCooldown = Math.max(0, throwCooldown - dt);
         if (state.comboTimer > 0) { state.comboTimer -= dt; if (state.comboTimer <= 0) state.combo = 0; }
 
@@ -1081,6 +1113,7 @@ function animate(now) {
         yawObject.position.set(state.player.x, state.player.y + EYE_HEIGHT + bob, state.player.z);
 
         const nowSafe = (Math.hypot(state.player.x, state.player.z) <= HEAL_RADIUS);
+        if (nowSafe) combat.heal();
         if (nowSafe !== state.inSafeZone) { state.inSafeZone = nowSafe; syncUI(); }
         if (state.inSafeZone && state.hp < state.maxHp) { state.hp = Math.min(state.maxHp, state.hp + 18 * dt); sound.playHeal(); updateHUD(); }
 
@@ -1138,6 +1171,7 @@ function animate(now) {
                 continue;
             }
 
+            if (kc.combatStats && kc.combatStats.hp <= 0) continue;
             const dxP = state.player.x - kc.group.position.x, dzP = state.player.z - kc.group.position.z;
             const distP = Math.hypot(dxP, dzP);
             if (kc.attackCd > 0) kc.attackCd -= dt;
