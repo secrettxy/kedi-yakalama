@@ -1,4 +1,4 @@
-import { getTypeMultiplier, getElement } from './elements.js';
+import { getCombatTypeMultiplier, getCatElementLabel } from './elements.js';
 import { getCatchChance } from './economy.js';
 
 const RANK = { 'Yaygın': 0, 'Sıradışı': 1, 'Nadir': 2, 'Epik': 3, 'Efsanevi': 4, 'Mitik': 5 };
@@ -8,10 +8,13 @@ const MOVES = [
     { name: 'Element Hamlesi', power: 1.1, accuracy: 0.95, elemental: true }
 ];
 
+const ROAR = { name:'Kükreme', roar:true, accuracy:1 };
+function availableMoves(cfg) { return cfg.signatureMove === 'roar' ? [...MOVES, ROAR] : MOVES; }
+
 export function makeStats(cfg) {
     const rank = RANK[cfg.rarity] || 0;
     const maxHp = 85 + rank * 5;
-    return { hp: maxHp, maxHp, atk: 12 + rank * 2, spd: Number.isFinite(cfg.combatSpeed) ? cfg.combatSpeed : Math.round(cfg.speed * 10) };
+    return { hp: maxHp, maxHp, atk: cfg.combatAtk || 12 + rank * 2, spd: Number.isFinite(cfg.combatSpeed) ? cfg.combatSpeed : Math.round(cfg.speed * 10) };
 }
 
 export function getCombatCatchChance(cat, type) {
@@ -44,8 +47,15 @@ export function createCombat(hooks) {
     }
     function attack(attacker, defender, cfg, defenderCfg, move) {
         if (Math.random() >= move.accuracy) { log(cfg.name + ' — ' + move.name + ' ıskaladı!'); return; }
-        const factor = move.elemental ? getTypeMultiplier(cfg.element, defenderCfg.element) : 1;
-        const damage = Math.max(1, Math.round(attacker.atk * move.power * factor * (0.9 + Math.random() * 0.2)));
+        if (move.roar) {
+            defender.weakened=3;
+            log(cfg.name+' kükredi! Rakibinin sonraki 3 saldırısı %30 zayıfladı.');
+            hooks.sound.playTone(100,0.35,'sawtooth',0.05,60); return;
+        }
+        const weakened=attacker.weakened>0 ? 0.70 : 1;
+        if(attacker.weakened>0) attacker.weakened--;
+        const factor = move.elemental ? getCombatTypeMultiplier(cfg, defenderCfg) : 1;
+        const damage = Math.max(1, Math.round(attacker.atk * move.power * factor * weakened * (0.9 + Math.random() * 0.2)));
         defender.hp = Math.max(0, defender.hp - damage);
         log(cfg.name + ' — ' + move.name + ': ' + damage + ' hasar.' +
             (factor > 1 ? ' Çok etkili!' : factor < 1 ? ' Az etkili.' : ''));
@@ -53,10 +63,14 @@ export function createCombat(hooks) {
     }
     function enemyTurn() {
         if (!battle || battle.enemy.hp <= 0 || battle.player.hp <= 0) return;
-        attack(battle.enemy, battle.player, battle.cat.cfg, battle.cfg, MOVES[Math.floor(Math.random() * MOVES.length)]);
+        attack(battle.enemy, battle.player, battle.cat.cfg, battle.cfg, availableMoves(battle.cat.cfg)[Math.floor(Math.random() * availableMoves(battle.cat.cfg).length)]);
     }
     function finishTurn() {
+        if (battle.enemy.hp <= 0) { hooks.onDefeated?.(battle.cat); }
         if (battle.enemy.hp <= 0) log('Rakip sersemledi! Artık saldırmaz. Altın Salam ile kesin yakalanır.');
+        if (battle.player.hp <= 0 && !battle.lossNotified) {
+            battle.lossNotified=true; hooks.onLost?.(battle.cat);
+        }
         if (battle.player.hp <= 0) log('Yoldaşın yoruldu. Merkezdeki güvenli alanda iyileşebilir.');
         saveHp(); render();
     }
@@ -64,7 +78,7 @@ export function createCombat(hooks) {
         if (!battle || battle.player.hp <= 0 || battle.enemy.hp <= 0) return;
         const playerFirst = battle.player.spd > battle.enemy.spd ||
             (battle.player.spd === battle.enemy.spd && Math.random() < 0.5);
-        const playerTurn = () => attack(battle.player, battle.enemy, battle.cfg, battle.cat.cfg, MOVES[index]);
+        const playerTurn = () => attack(battle.player, battle.enemy, battle.cfg, battle.cat.cfg, availableMoves(battle.cfg)[index]);
         if (playerFirst) { playerTurn(); enemyTurn(); }
         else { enemyTurn(); if (battle.player.hp > 0) playerTurn(); }
         finishTurn();
@@ -97,7 +111,7 @@ export function createCombat(hooks) {
             const card = document.createElement('div');
             card.style.cssText='padding:12px;background:#ffffff0d;border-radius:14px;margin:8px 0';
             const text = document.createElement('div');
-            text.textContent = label + ': ' + cfg.name + ' · ' + getElement(cfg.element).name +
+            text.textContent = label + ': ' + cfg.name + ' · ' + getCatElementLabel(cfg) +
                 ' · HP ' + stats.hp + '/' + stats.maxHp + ' · Saldırı ' + stats.atk + ' · Hız ' + stats.spd;
             const meter = document.createElement('progress'); meter.max=stats.maxHp; meter.value=stats.hp;
             meter.style.cssText='width:100%;accent-color:#34d399';
@@ -111,7 +125,7 @@ export function createCombat(hooks) {
             b.style.cssText='padding:10px 12px;margin:4px;border-radius:10px;background:#334155;color:white;border:1px solid #64748b;cursor:pointer;opacity:'+(disabled?'.4':'1');
             b.addEventListener('click',callback);panel.append(b);return b;
         }
-        MOVES.forEach((move,i)=>button(move.name,()=>act(i),battle.player.hp<=0||battle.enemy.hp<=0));
+        availableMoves(battle.cfg).forEach((move,i)=>button(move.name,()=>act(i),battle.player.hp<=0||battle.enemy.hp<=0));
         const divider=document.createElement('hr');divider.style.margin='12px 0';panel.append(divider);
         const inventory=hooks.inventory();
         for(const [type,name] of [['klasik','Klasik'],['baharatli','Baharatlı'],['altin','Altın']]) {
@@ -145,6 +159,7 @@ export function createCombat(hooks) {
             if(Number.isFinite(ownedHp[species])) player.hp=Math.min(player.maxHp,ownedHp[species]);
             if(player.hp<=0){hooks.notify('Yoldaşın yorgun. Önce merkezde iyileştir.');return false;}
             if(!cat.combatStats) cat.combatStats=makeStats(cat.cfg);
+            delete cat.recovery;
             battle={cat,species,cfg,player,enemy:cat.combatStats,log:['Bir hamle seç veya salam kullan.']};
             modal=document.createElement('div');
             modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Yoldaş Dövüşü');

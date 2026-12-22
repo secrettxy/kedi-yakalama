@@ -29,3 +29,14 @@ export function getSalamiElementBonus(salamiType, catEl) {
 export function getElement(id) {
     return ELEMENTS[id] || ELEMENTS.normal;
 }
+
+export function getCatElementLabel(cfg) {
+    return (cfg.elements || [cfg.element]).map(id => getElement(id).name).join(' / ');
+}
+
+export function getCombatTypeMultiplier(attacker, defender) {
+    const attacks=attacker.elements || [attacker.element];
+    const defenses=defender.elements || [defender.element];
+    return Math.max(...attacks.map(element => Math.max(0.5, Math.min(2,
+        defenses.reduce((value,target) => value * getTypeMultiplier(element,target),1)))));
+}
