@@ -8,17 +8,23 @@ export const BASE_CATCH_CHANCES = Object.freeze({
     'Yaygın': 0.70,
     'Sıradışı': 0.40,
     'Nadir': 0.15,
-    'Epik': 0.05,
-    'Efsanevi': 0.02,
-    'Mitik': 0.01
+    'Epik': 0.075,
+    'Efsanevi': 0.05,
+    'Mitik': 0.02
 });
 export const SALAMI_CATCH_MULTIPLIERS = Object.freeze({
     klasik: 1, baharatli: 2.5, altin: 6
 });
 
+// Efsanevi kedilerde istenen %5 / %10 / %20 dengesi.
+export const RARITY_CATCH_MULTIPLIERS = Object.freeze({
+    'Efsanevi': Object.freeze({ klasik: 1, baharatli: 2, altin: 4 })
+});
+
 export function getCatchChance(cfg, salamiType, isShiny = false) {
     const base = Number.isFinite(cfg.baseChance) ? cfg.baseChance : (BASE_CATCH_CHANCES[cfg.rarity] || 0.01);
-    const multiplier = SALAMI_CATCH_MULTIPLIERS[salamiType] || 1;
+    const multiplier = RARITY_CATCH_MULTIPLIERS[cfg.rarity]?.[salamiType]
+        ?? SALAMI_CATCH_MULTIPLIERS[salamiType] ?? 1;
     // Parlak kediler %25 daha zor; hiçbir salam garantili yakalama sağlamaz.
     return Math.max(0, Math.min(0.95, base * multiplier * (isShiny ? 0.75 : 1)));
 }
