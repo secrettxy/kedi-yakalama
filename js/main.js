@@ -465,6 +465,7 @@ function resolveHorizontal(nx, nz, radius, footY) {
     for (let iter = 0; iter < 3; iter++) {
         for (const col of solidColliders) {
             if (footY >= col.topY - 0.12) continue;
+            if (col.bottomY > 0 && footY + EYE_HEIGHT <= col.bottomY) continue;
             if (col.type === 'cyl') {
                 const dx = x - col.x, dz = z - col.z;
                 const dist = Math.hypot(dx, dz), minD = col.r + radius;
@@ -592,7 +593,7 @@ function initScene() {
     interactionRing.visible = false;
     scene.add(interactionRing);
 
-    buildLionDen(scene, addBoxColliderProp);
+    buildLionDen(scene, addBoxColliderProp, solidColliders);
 
     // Platformlar & Ağaçlar
     addBoxColliderProp(13, 8, 3.6, 1.0, 3.6, 0x94a3b8);
@@ -1207,7 +1208,18 @@ function animate(now) {
         }
         spaceJustPressed = false;
 
+        const previousFootY = state.player.y;
         state.player.vy -= GRAVITY * dt; state.player.y += state.player.vy * dt;
+        // İnin tavanı yukarı zıplayınca da katı olsun; giriş altı açık kalır.
+        if (state.player.vy > 0) for (const col of solidColliders) {
+            if (!(col.bottomY > 0) || col.type !== 'box') continue;
+            const under = Math.abs(state.player.x-col.x) < col.halfW+PLAYER_RADIUS &&
+                Math.abs(state.player.z-col.z) < col.halfD+PLAYER_RADIUS;
+            if (under && previousFootY+EYE_HEIGHT <= col.bottomY &&
+                state.player.y+EYE_HEIGHT >= col.bottomY) {
+                state.player.y=Math.max(0,col.bottomY-EYE_HEIGHT);state.player.vy=0;
+            }
+        }
         const supportY = getSupportHeight(state.player.x, state.player.z, state.player.y, PLAYER_RADIUS);
         if (state.player.y <= supportY) { state.player.y = supportY; state.player.vy = 0; state.player.grounded = true; }
         else state.player.grounded = false;
