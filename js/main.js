@@ -752,7 +752,7 @@ function updateCompanionMesh() {
     const cfg = CAT_SPECIES[state.companionSpecies];
     companionObj = buildCatMesh(state.companionSpecies, state.companionShiny, true);
     companionObj.group.scale.multiplyScalar(0.88);
-    companionObj.group.position.set(state.player.x + 1.4, 0, state.player.z);
+    companionObj.group.position.set(state.player.x + 2.8, 0, state.player.z);
     companionObj.isCompanion = true;
     scene.add(companionObj.group);
     if (badge) badge.classList.remove('hidden');
@@ -1296,11 +1296,11 @@ function animate(now) {
         }
 
        if (companionObj) {
-                const tx = state.player.x + Math.cos(yaw) * 3.0, tz = state.player.z + Math.sin(yaw) * 3.0;
+                const tx = state.player.x + Math.cos(yaw) * 6.0, tz = state.player.z + Math.sin(yaw) * 6.0;
                 const cdx = tx - companionObj.group.position.x, cdz = tz - companionObj.group.position.z, cdist = Math.hypot(cdx, cdz);
-                if (cdist > 2.4) {
-                    const nextCompX = companionObj.group.position.x + (cdx / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
-                    const nextCompZ = companionObj.group.position.z + (cdz / cdist) * Math.min(cdist - 1.8, 7.5 * dt);
+                if (cdist > 4.8) {
+                    const nextCompX = companionObj.group.position.x + (cdx / cdist) * Math.min(cdist - 3.6, 7.5 * dt);
+                    const nextCompZ = companionObj.group.position.z + (cdz / cdist) * Math.min(cdist - 3.6, 7.5 * dt);
                     const resolvedComp = resolveHorizontal(nextCompX, nextCompZ, 0.55, companionObj.group.position.y);
                     companionObj.group.position.x = resolvedComp.x;
                     companionObj.group.position.z = resolvedComp.z;
@@ -1310,8 +1310,8 @@ function animate(now) {
                     if (companionObj.legs.length === 4) { companionObj.legs[0].rotation.x = cs; companionObj.legs[1].rotation.x = -cs; companionObj.legs[2].rotation.x = -cs; companionObj.legs[3].rotation.x = cs; }
                 }
                 const pdx = companionObj.group.position.x - state.player.x, pdz = companionObj.group.position.z - state.player.z, pdist = Math.hypot(pdx, pdz) || 0.001;
-                if (pdist < 1.8) {
-                    const pushComp = resolveHorizontal(state.player.x + (pdx / pdist) * 1.8, state.player.z + (pdz / pdist) * 1.8, 0.55, companionObj.group.position.y);
+                if (pdist < 3.6) {
+                    const pushComp = resolveHorizontal(state.player.x + (pdx / pdist) * 3.6, state.player.z + (pdz / pdist) * 3.6, 0.55, companionObj.group.position.y);
                     companionObj.group.position.x = pushComp.x;
                     companionObj.group.position.z = pushComp.z;
                 }
