@@ -19,11 +19,11 @@ Normal (parlak olmayan), henüz dövüşte zayıflatılmamış kediler için, is
 | Yaygın | %70 | %95 | %95 |
 | Sıradışı | %40 | %95 | %95 |
 | Nadir | %15 | %37,5 | %90 |
-| Epik | %5 | %12,5 | %30 |
-| Efsanevi | %2 | %5 | %12 |
-| Mitik | %1 | %2,5 | %6 |
+| Epik | %7,5 | %18,75 | %45 |
+| Efsanevi | %5 | %10 | %20 |
+| Mitik | %2 | %5 | %12 |
 
-- Baharatlı çarpanı 2,5; altın çarpanı 6; son şansın üst sınırı %95.
+- Baharatlı çarpanı genelde 2,5; altın çarpanı 6. Efsanevi kedilerde bu çarpanlar 2 ve 4; son şansın üst sınırı %95.
 - Parlak kedilerde temel şans ayrıca 0,75 ile çarpılır; sonra %95 sınırı uygulanır.
 - Her deneme bağımsızdır; %1 şans, 100 denemede kesin yakalama anlamına gelmez.
 - Yakalama animasyonundaki sallanmalar ayrı ayrı başarı zarı atmaz.
