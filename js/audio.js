@@ -1,7 +1,10 @@
 export class SoundEngine {
     constructor() {
         this.ctx = null;
-        this.muted = false;
+        this._muted = false;
+        this.volume = 1;
+        this.masterGain = null;
+        this.activeMeows = new Map();
         this.lastHealTone = 0;
         // Gerçek kedi sesi dosyaları (varsa otomatik çalar)
         this.meowFiles = {
@@ -14,11 +17,39 @@ export class SoundEngine {
         });
     }
 
+    get muted() { return this._muted; }
+
+    set muted(value) {
+        this._muted = !!value;
+        this.updateVolume();
+    }
+
+    setVolume(value) {
+        if (!Number.isFinite(value)) return;
+        this.volume = Math.max(0, Math.min(1, value));
+        this.updateVolume();
+    }
+
+    updateVolume() {
+        const level = this.muted ? 0 : this.volume;
+        if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setValueAtTime(level, this.ctx.currentTime);
+        }
+        this.activeMeows.forEach((baseVolume, audio) => {
+            audio.volume = baseVolume * level;
+        });
+    }
+
     unlock() {
         try {
             if (!this.ctx) {
                 const AC = window.AudioContext || window.webkitAudioContext;
-                if (AC) this.ctx = new AC();
+                if (AC) {
+                    this.ctx = new AC();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.connect(this.ctx.destination);
+                    this.updateVolume();
+                }
             }
             if (this.ctx && this.ctx.state === 'suspended') {
                 const p = this.ctx.resume();
@@ -28,7 +59,7 @@ export class SoundEngine {
     }
 
     playTone(freq, dur, type = 'sine', vol = 0.08, endFreq = null) {
-        if (this.muted || !this.ctx) return;
+        if (this.muted || this.volume === 0 || !this.ctx) return;
         try {
             const t = this.ctx.currentTime;
             const osc = this.ctx.createOscillator();
@@ -40,7 +71,7 @@ export class SoundEngine {
             gain.gain.linearRampToValueAtTime(vol, t + 0.015);
             gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
             osc.connect(gain);
-            gain.connect(this.ctx.destination);
+            gain.connect(this.masterGain);
             osc.start(t);
             osc.stop(t + dur + 0.02);
         } catch (_) {}
@@ -73,18 +104,23 @@ export class SoundEngine {
     }
 
     playMeow(variant = 'normal', volumeScale = 1) {
-        if (this.muted) return;
+        if (this.muted || this.volume === 0) return;
 
         // 1) Gerçek MP3 dosyası varsa önce onu çal (en doğal ses)
         const baseAudio = this.meowFiles[variant] || this.meowFiles.normal;
         if (baseAudio && baseAudio.readyState >= 2) {
             try {
                 const clone = baseAudio.cloneNode();
-                clone.volume = Math.max(0.05, Math.min(0.25, 0.05 * volumeScale));
+                const baseVolume = Math.max(0.05, Math.min(0.25, 0.05 * volumeScale));
+                clone.volume = baseVolume * this.volume;
+                this.activeMeows.set(clone, baseVolume);
+                const cleanup = () => this.activeMeows.delete(clone);
+                clone.onended = cleanup;
+                clone.onerror = cleanup;
                 // Her kedi biraz farklı tonda miyavlasın
                 clone.playbackRate = variant === 'grumpy' ? 0.85 + Math.random() * 0.12
                     : (variant === 'shiny' ? 1.15 + Math.random() * 0.15 : 0.92 + Math.random() * 0.18);
-                clone.play().catch(() => {});
+                clone.play().catch(cleanup);
                 return;
             } catch (_) {}
         }
@@ -138,7 +174,7 @@ export class SoundEngine {
             sub.connect(filter1);
             filter1.connect(filter2);
             filter2.connect(gain);
-            gain.connect(this.ctx.destination);
+            gain.connect(this.masterGain);
 
             osc.start(t);
             sub.start(t);
