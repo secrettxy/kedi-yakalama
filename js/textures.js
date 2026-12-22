@@ -113,9 +113,10 @@ export function createNameplateTexture(cfg, isShiny, isCompanion) {
     drawRoundedRect(ctx, 14, 14, w - 28, h - 28, 34);
     ctx.fill(); ctx.stroke();
 
+    const displayName = cfg.isBoss && !isCompanion ? 'BOSS ASLAN' : cfg.name;
     const line1 = isCompanion
-        ? (`♥ YOLDAŞ · ${el.icon} ${cfg.name}`)
-        : (isShiny ? (`✨ PARLAK ${el.icon} ${cfg.name}`) : (`${el.icon} ${cfg.name} · ${cfg.rarity}`));
+        ? (`♥ YOLDAŞ · ${el.icon} ${displayName}`)
+        : (isShiny ? (`✨ PARLAK ${el.icon} ${displayName}`) : (`${el.icon} ${displayName} · ${cfg.rarity}`));
     ctx.font = 'bold 36px Fredoka, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = isShiny ? '#fde047' : (isCompanion ? '#fbcfe8' : '#ffffff');
