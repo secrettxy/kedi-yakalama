@@ -117,6 +117,11 @@ export function buildCatMesh(speciesKey, isShiny, isCompanion) {
         mane.scale.set(1,1,0.60);mane.position.set(0,0.94,0.32);
         mane.castShadow=true;group.add(mane);
     }
+    if (isCompanion && cfg.isBoss) {
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.36,0.07,8,20),
+            new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0369a1,emissiveIntensity:0.5}));
+        collar.position.set(0,0.76,0.43);group.add(collar);
+    }
     const npTex = createNameplateTexture(cfg, isShiny, isCompanion);
     const np = new THREE.Sprite(new THREE.SpriteMaterial({ map: npTex, transparent: true, depthTest: false }));
     np.position.set(0, 1.92, 0);

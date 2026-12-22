@@ -91,9 +91,8 @@ const combat = createCombat({
         cat.defeatAwarded=true;
         lionRecoveryAt=Date.now()+LION_RECOVERY_MS;
         lionCaptured=false;
-        state.inventory.altin+=3;
-        showToast('🦁 Aslan yenildi! +3 Altın Salam. 2 dakika sonra toparlanır.','bg-amber-600');
-        updateHUD();saveGame();
+        showToast('🦁 Aslan sersemledi! Yakaladığında +3 Altın Salam.','bg-amber-600');
+        saveGame();
     },
     onLost: (cat) => {
         cat.recovery={start:Date.now(),hp:cat.combatStats.hp};
@@ -728,12 +727,12 @@ function completeCatch(cat, idx) {
     state.score += pts; state.highScore = Math.max(state.highScore, state.score);
 
     if (cat.cfg.isBoss) { lionRecoveryAt=Math.max(lionRecoveryAt,Date.now()+LION_RECOVERY_MS);lionCaptured=true; }
-    const rewards = cat.cfg.isBoss ? {baharatli:0,altin:0} : rollSalamiRewards(cat.cfg);
+    const rewards = cat.cfg.isBoss ? {baharatli:0,altin:3} : rollSalamiRewards(cat.cfg);
     state.inventory.baharatli += rewards.baharatli;
     state.inventory.altin += rewards.altin;
     const rewardMessages = [];
     if (rewards.baharatli) rewardMessages.push('+1 Baharatlı Salam');
-    if (rewards.altin) rewardMessages.push('+1 Altın Salam');
+    if (rewards.altin) rewardMessages.push(`+${rewards.altin} Altın Salam`);
     const bonusMsg = rewardMessages.length ? ' (' + rewardMessages.join(' · ') + '!)' : '';
 
     saveGame();
@@ -1257,6 +1256,7 @@ function animate(now) {
 
         for (let ki = cats.length - 1; ki >= 0; ki--) {
             const kc = cats[ki];
+            if (kc.isCompanion) continue;
             if (kc.haloGroup) kc.haloGroup.rotation.y += dt * 2.5;
             if (kc.auraRing) kc.auraRing.rotation.z += dt * 1.8;
             if (kc.catching) {
@@ -1285,10 +1285,7 @@ function animate(now) {
                 const direction=lionDirection(kc,state.player,elapsedTime);
                 dirX=direction.x;dirZ=direction.z;
                 moveSpeed=kc.cfg.speed*(direction.aggressive?1.05:0.45);
-                if(direction.aggressive && distP<4 && state.companionSpecies && state.dex[state.companionSpecies] && combat.getSave()[state.companionSpecies] !== 0) {
-                    if(combat.start(kc,state.companionSpecies,CAT_SPECIES[state.companionSpecies])) break;
-                }
-                if(direction.aggressive && distP<2 && kc.attackCd<=0 && !state.companionSpecies) {
+                if(!kc.isCompanion && direction.aggressive && distP<2 && kc.attackCd<=0) {
                     kc.attackCd=1.5;state.hp=Math.max(0,state.hp-12);sound.playHurt();triggerDamageFlash();updateHUD();
                     if(state.hp<=0) {gameOver=true;safeExitPointerLock();document.getElementById('gameOverStats').textContent='Aslan bölgesinde yenildin.';syncUI();}
                 }
