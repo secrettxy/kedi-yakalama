@@ -618,7 +618,10 @@ function spawnCat() {
     const isShiny = (activeShinyCount < MAX_ACTIVE_WILD_SHINY && Math.random() < SHINY_RATE);
     const cat = buildCatMesh(sp, isShiny, false);
     const angle = Math.random() * Math.PI * 2;
-    const dist = CAT_FORBIDDEN_RADIUS + 4 + Math.random() * (WORLD_RADIUS - CAT_FORBIDDEN_RADIUS - 8);
+    // Kediler çit boyunca değil, güvenli alan çevresindeki çayırda doğsun.
+    const minDist = CAT_FORBIDDEN_RADIUS + 4;
+    const maxDist = Math.max(minDist, WORLD_RADIUS * 0.50);
+    const dist = minDist + Math.random() * (maxDist - minDist);
     const pos = resolveHorizontal(Math.cos(angle) * dist, Math.sin(angle) * dist, 0.7, 0);
     cat.group.position.set(pos.x, 0, pos.z);
     scene.add(cat.group); cats.push(cat);
@@ -1094,28 +1097,39 @@ function animate(now) {
             } else if (kc.cfg.skittish && distP < 10) {
                 dirX = -dxP / (distP || 1); dirZ = -dzP / (distP || 1); moveSpeed = kc.cfg.speed * 1.2;
             } else {
+                const radius = Math.hypot(kc.group.position.x, kc.group.position.z);
+                // İki eşik, dönüş ile dolaşma arasında her karede gidip gelmeyi önler.
+                if (radius > WORLD_RADIUS * 0.55) kc.returningToMeadow = true;
+                if (radius < WORLD_RADIUS * 0.40) kc.returningToMeadow = false;
                 kc.wanderTimer -= dt;
-                if (kc.wanderTimer <= 0) { kc.wanderTimer = 1.8 + Math.random() * 2.5; kc.wanderAngle += (Math.random() - 0.5) * 2.2; }
+                if (kc.returningToMeadow) {
+                    kc.wanderAngle = Math.atan2(-kc.group.position.x, -kc.group.position.z);
+                } else if (kc.wanderTimer <= 0) {
+                    kc.wanderTimer = 1.8 + Math.random() * 2.5;
+                    kc.wanderAngle += (Math.random() - 0.5) * 2.2;
+                }
                 dirX = Math.sin(kc.wanderAngle); dirZ = Math.cos(kc.wanderAngle);
             }
 
-             let nx = kc.group.position.x + dirX * moveSpeed * dt, nz = kc.group.position.z + dirZ * moveSpeed * dt;
+            // Sınır yönlendirmesi gerçek hareket vektörüne uygulanır:
+            // kaçan/kovalayan kediler de çite doğru koşup sıkışmasın.
+            const radius = Math.hypot(kc.group.position.x, kc.group.position.z);
+            if (radius > WORLD_RADIUS - 6) {
+                const radialX = kc.group.position.x / radius, radialZ = kc.group.position.z / radius;
+                const outward = dirX * radialX + dirZ * radialZ;
+                if (outward > 0) {
+                    dirX -= 2 * outward * radialX;
+                    dirZ -= 2 * outward * radialZ;
+                    kc.wanderAngle = Math.atan2(dirX, dirZ);
+                    kc.wanderTimer = 1.8;
+                }
+            }
+            let nx = kc.group.position.x + dirX * moveSpeed * dt, nz = kc.group.position.z + dirZ * moveSpeed * dt;
             if (Math.hypot(nx, nz) < CAT_FORBIDDEN_RADIUS) {
                 shieldPulse = 0.8;
                 const pa = Math.atan2(nz, nx);
                 nx = Math.cos(pa) * CAT_FORBIDDEN_RADIUS; nz = Math.sin(pa) * CAT_FORBIDDEN_RADIUS;
                 kc.wanderAngle = Math.atan2(nx, nz) + (Math.random() < 0.5 ? 0.9 : -0.9);
-            }
-            const distFromCenter = Math.hypot(nx, nz);
-            if (distFromCenter > WORLD_RADIUS - 5) {
-                // Çite çok yaklaşınca merkeze doğru dön
-                const toCenterAngle = Math.atan2(-nx, -nz);
-                kc.wanderAngle = toCenterAngle + (Math.random() - 0.5) * 0.8;
-                kc.wanderTimer = 1.8 + Math.random() * 1.5;
-            } else if (!kc.cfg.grumpy && !kc.cfg.skittish && distFromCenter > WORLD_RADIUS * 0.72) {
-                // Haritanın dış halkasında dolaşırken merkeze doğru yumuşakça yönel
-                const toCenterAngle = Math.atan2(-nx, -nz);
-                kc.wanderAngle += Math.sin(toCenterAngle - kc.wanderAngle) * dt * 1.4;
             }
             const res = resolveHorizontal(nx, nz, 0.55 * kc.cfg.scale, 0);
             kc.group.position.x = res.x; kc.group.position.z = res.z;
