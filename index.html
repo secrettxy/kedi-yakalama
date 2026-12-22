@@ -226,6 +226,17 @@
                     </div>
                 </div>
 
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <label for="volumeSlider" class="text-sm font-bold text-slate-800">🔊 Ses Seviyesi</label>
+                        <div class="text-[11px] text-slate-500">Tüm efektler ve kedi sesleri · V: sesi aç/kapat</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="volumeSlider" type="range" min="0" max="100" step="1" value="100" class="w-32 sm:w-40 accent-emerald-600 cursor-pointer" aria-describedby="volumeValue">
+                        <span id="volumeValue" class="text-xs font-bold text-slate-800 min-w-12 text-right">100%</span>
+                    </div>
+                </div>
+
                 <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
                     <h3 class="text-sm font-bold text-slate-800">📤 Kayıt Kodunu Dışa Aktar</h3>
                     <div class="flex flex-wrap gap-2">

@@ -95,6 +95,7 @@ function buildSavePayload() {
             golden: Math.max(0, Number(state.inventory.altin) || 0)
         },
         mouseSens,
+        volume: sound.volume,
         muted: !!sound.muted
     };
 }
@@ -140,11 +141,9 @@ function applySaveData(data) {
         if (sl) sl.value = mouseSens;
         if (sv) sv.textContent = (mouseSens * 1000).toFixed(1);
     }
-    if (typeof data.muted === 'boolean') {
-        sound.muted = data.muted;
-        const mb = document.getElementById('muteBtn');
-        if (mb) mb.textContent = sound.muted ? '🔇' : '🔊';
-    }
+    sound.setVolume(typeof data.volume === 'number' && Number.isFinite(data.volume) ? data.volume : 1);
+    if (typeof data.muted === 'boolean') sound.muted = data.muted;
+    syncSoundControls();
     updateCompanionMesh();
     updateHUD();
     syncStorageUI();
@@ -239,7 +238,23 @@ function focusCanvas() {
 // ============================================================
 // UI SENKRONİZASYONU
 // ============================================================
+function syncSoundControls() {
+    const percent = Math.round(sound.volume * 100);
+    const silent = sound.muted || percent === 0;
+    const slider = document.getElementById('volumeSlider');
+    const value = document.getElementById('volumeValue');
+    const button = document.getElementById('muteBtn');
+    if (slider) slider.value = percent;
+    if (value) value.textContent = percent + '%' + (sound.muted ? ' · Sessiz' : '');
+    if (button) {
+        button.textContent = silent ? '🔇' : '🔊';
+        button.setAttribute('aria-pressed', String(sound.muted));
+        button.setAttribute('aria-label', sound.muted ? 'Sesi aç' : 'Sesi kapat');
+    }
+}
+
 function syncUI() {
+    syncSoundControls();
     const startOverlay = document.getElementById('startOverlay');
     const gameOverOverlay = document.getElementById('gameOverOverlay');
     const kedideksModal = document.getElementById('kedideksModal');
@@ -803,7 +818,7 @@ function bindEvents() {
     });
     document.getElementById('muteBtn').addEventListener('click', (e) => {
         e.currentTarget.blur(); sound.muted = !sound.muted;
-        e.currentTarget.textContent = sound.muted ? '🔇' : '🔊';
+        syncSoundControls();
         saveGame(); focusCanvas();
     });
 
@@ -885,6 +900,16 @@ function bindEvents() {
         showToast('🗑️ Tüm kayıt sıfırlandı.', 'bg-slate-700');
     });
 
+    const volumeSlider = document.getElementById('volumeSlider');
+    if (volumeSlider) {
+        volumeSlider.addEventListener('input', () => {
+            sound.unlock();
+            sound.setVolume(Number(volumeSlider.value) / 100);
+            syncSoundControls();
+            saveGame();
+        });
+    }
+
     const sensSlider = document.getElementById('mouseSensSlider');
     const sensVal = document.getElementById('mouseSensVal');
     if (sensSlider) {
@@ -915,7 +940,7 @@ function bindEvents() {
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) e.preventDefault();
         keys[code] = true;
         if (code === 'KeyL' && !e.repeat) { safeRequestPointerLock(); return; }
-        if (code === 'KeyV' && !e.repeat) { sound.muted = !sound.muted; document.getElementById('muteBtn').textContent = sound.muted ? '🔇' : '🔊'; saveGame(); return; }
+        if (code === 'KeyV' && !e.repeat) { sound.muted = !sound.muted; syncSoundControls(); saveGame(); return; }
         if (code === 'KeyC' && !e.repeat) { crosshairEnabled = !crosshairEnabled; syncUI(); return; }
         if (code === 'Digit1') selectSalami('klasik');
         if (code === 'Digit2') selectSalami('baharatli');
