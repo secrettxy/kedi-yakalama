@@ -91,7 +91,9 @@ const combat = createCombat({
         cat.defeatAwarded=true;
         lionRecoveryAt=Date.now()+LION_RECOVERY_MS;
         lionCaptured=false;
-        showToast('🦁 Aslan sersemledi! Yakaladığında +3 Altın Salam.','bg-amber-600');
+        state.inventory.altin+=3;
+        showToast('🦁 Aslan yenildi! +3 Altın Salam. Bu Aslan’ın ödülü alındı.','bg-amber-600');
+        updateHUD();
         saveGame();
     },
     onLost: (cat) => {
@@ -727,7 +729,7 @@ function completeCatch(cat, idx) {
     state.score += pts; state.highScore = Math.max(state.highScore, state.score);
 
     if (cat.cfg.isBoss) { lionRecoveryAt=Math.max(lionRecoveryAt,Date.now()+LION_RECOVERY_MS);lionCaptured=true; }
-    const rewards = cat.cfg.isBoss ? {baharatli:0,altin:3} : rollSalamiRewards(cat.cfg);
+    const rewards = cat.cfg.isBoss ? {baharatli:0,altin:cat.defeatAwarded ? 0 : 3} : rollSalamiRewards(cat.cfg);
     state.inventory.baharatli += rewards.baharatli;
     state.inventory.altin += rewards.altin;
     const rewardMessages = [];
