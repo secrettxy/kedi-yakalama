@@ -137,7 +137,7 @@
                 🔒 FPS Kilit: Ekrana tıkla veya Sürükle / Q-E ile dön · Sol tık / F ile merkezden salam fırlat
             </div>
             <div class="flex items-center gap-2.5 pointer-events-auto">
-                <button type="button" tabindex="-1" data-salami="klasik" class="salami-slot slot-active">
+                <button type="button" tabindex="-1" data-salami="klasik" title="En fazla 6 adet · Her 12 saniyede +1 yenilenir" class="salami-slot slot-active">
                     <span class="salami-keycap">1</span>
                     <div class="w-7 h-7 rounded-full bg-rose-700 border-2 border-rose-300 relative overflow-hidden shrink-0 shadow-inner">
                         <span class="w-1.5 h-1.5 bg-pink-100 rounded-full absolute top-1 left-1"></span>
@@ -145,10 +145,11 @@
                     </div>
                     <div class="text-left leading-tight">
                         <div class="salami-name">Klasik</div>
-                        <div class="salami-count-pill">∞</div>
+                        <div id="countKlasik" class="salami-count-pill">6/6</div>
+                        <div id="classicRefillLabel" class="text-[10px] font-bold text-white/80 mt-0.5">Stok dolu</div>
                     </div>
                 </button>
-                <button type="button" tabindex="-1" data-salami="baharatli" class="salami-slot">
+                <button type="button" tabindex="-1" data-salami="baharatli" title="Yakalama şansını 2,5 kat artırır" class="salami-slot">
                     <span class="salami-keycap">2</span>
                     <div class="w-7 h-7 rounded-full bg-orange-700 border-2 border-orange-300 relative overflow-hidden shrink-0 shadow-inner">
                         <span class="w-1.5 h-1.5 bg-yellow-300 rounded-full absolute top-1 left-1"></span>
@@ -159,14 +160,14 @@
                         <div id="countBaharatli" class="salami-count-pill">×12</div>
                     </div>
                 </button>
-                <button type="button" tabindex="-1" data-salami="altin" class="salami-slot">
+                <button type="button" tabindex="-1" data-salami="altin" title="Yakalama şansını 6 kat artırır · Garantili değildir" class="salami-slot">
                     <span class="salami-keycap">3</span>
                     <div class="w-7 h-7 rounded-full bg-amber-600 border-2 border-amber-300 relative overflow-hidden shrink-0 shadow-inner">
                         <span class="w-2 h-2 bg-yellow-100 rounded-full absolute top-1 left-1.5"></span>
                     </div>
                     <div class="text-left leading-tight">
                         <div class="salami-name">Altın</div>
-                        <div id="countAltin" class="salami-count-pill">×5</div>
+                        <div id="countAltin" class="salami-count-pill">×0</div>
                     </div>
                 </button>
             </div>
